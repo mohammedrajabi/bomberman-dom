@@ -1,4 +1,5 @@
 // Transport only: application state and screen rendering belong to the caller.
+// WebSocket client manager
 export function createSocketClient({
   onStatus = () => {},
   onMessage = () => {},
@@ -22,14 +23,18 @@ export function createSocketClient({
     url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     let current;
     try {
-      current = new WebSocket(url);
-      socket = current;
+      // Create a WebSocket object and initiates the connection to the backend.
+      current = new WebSocket(url); // represents the specific connection created by this call to connect().
+      socket = current; // represents the application's active connection.
     } catch {
       onStatus("Error");
       onError("Could not open WebSocket. Open the app through the Go server.");
       return;
     }
+
+    // WebSocket event handlers
     current.onopen = () => {
+      // Checks whether this connection is still the active connection
       if (socket === current) onStatus("Connected");
     };
     current.onclose = () => {
@@ -44,6 +49,7 @@ export function createSocketClient({
         "WebSocket connection failed. Check that the Go server is running.",
       );
     };
+    // onmessage is automatically called whenever the backend sends a WebSocket message.
     current.onmessage = (event) => {
       if (socket !== current) return;
       let message;
@@ -71,6 +77,7 @@ export function createSocketClient({
       onError("No active connection. Select Reconnect to try again.");
       return false;
     }
+
     try {
       socket.send(JSON.stringify({ type, payload }));
       return true;

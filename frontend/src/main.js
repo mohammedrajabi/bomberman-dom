@@ -1,19 +1,47 @@
 import { state } from "../framework/index.js";
 import { createSocketClient } from "./net/websocket.js";
-import { landingScreen } from "./screens/landing.js";
+import { multiplayerScreen } from "./screens/multiplayer.js";
 
 const status = state("Connecting…");
 const detail = state("Opening a connection to the server.");
+const feedback = state("");
+const storageKey = "bomberman.session";
+let token = "";
+try {
+  token = sessionStorage.getItem(storageKey) ?? "";
+} catch {
+  /* Memory-only sessions still work. */
+}
+let selfId = "";
+let joining = false;
+let screen;
+let latest = {
+  players: [],
+  playerCount: 0,
+  connectedCount: 0,
+  leaderId: "",
+  mapId: "classic",
+  status: "waiting",
+  serverTime: Date.now(),
+  waitingDeadline: 0,
+  countdownDeadline: 0,
+};
 let pingTimer;
 let pingStarted;
 let pendingPing = false;
 
+// Create a WebSocket client
+// Passing an object containing three callback functions
 const client = createSocketClient({
   onStatus(value) {
     status.set(value);
+    screen?.setOnline(value === "Connected");
     if (value === "Connected") {
       ping();
+      if (token) client.send("session.resume", { token });
+      else client.send("lobby.watch");
     } else {
+      joining = false;
       clearTimeout(pingTimer);
       pendingPing = false;
       detail.set(
@@ -30,14 +58,70 @@ const client = createSocketClient({
       detail.set(
         `Ping / pong verified · ${Math.round(performance.now() - pingStarted)} ms round trip`,
       );
+    } else if (message.type === "session.accepted") {
+      joining = false;
+      selfId = message.payload.playerId;
+      saveToken(message.payload.token);
+      feedback.set("");
+    } else if (message.type === "session.rejected") {
+      joining = false;
+      feedback.set(message.payload.message);
+      if (message.payload.code === "invalid_session") {
+        saveToken("");
+        selfId = "";
+        screen.update(latest, selfId);
+        client.send("lobby.watch");
+      }
+    } else if (message.type === "session.left") {
+      selfId = "";
+      saveToken("");
+      feedback.set(
+        "You left the lobby. Your skin and slot are available again.",
+      );
+      screen.update(latest, selfId);
+    } else if (message.type === "lobby.state") {
+      latest = message.payload;
+      screen.update(latest, selfId);
+    } else if (message.type === "chat.history") {
+      screen.chat.history(message.payload.messages);
+    } else if (message.type === "chat.message") {
+      screen.chat.append(message.payload, message.payload.playerId === selfId);
+      if (message.payload.playerId === selfId) screen.chat.acknowledge();
+    } else if (message.type === "game.started") {
+      latest = { ...latest, status: "started", match: message.payload };
+      screen.update(latest, selfId);
     } else if (message.type === "server.error") {
-      detail.set(message.payload.message ?? "The server rejected the message.");
+      joining = false;
+      if (["invalid_chat", "rate_limited"].includes(message.payload.code))
+        screen.chat.error(message.payload.message);
+      else
+        feedback.set(
+          message.payload.message ?? "The server rejected the message.",
+        );
     }
   },
   onError(message) {
     detail.set(message);
   },
 });
+
+function saveToken(value) {
+  token = value;
+  try {
+    if (value) sessionStorage.setItem(storageKey, value);
+    else sessionStorage.removeItem(storageKey);
+  } catch {
+    /* Keep the credential in memory if storage is disabled. */
+  }
+}
+
+function send(type, payload = {}) {
+  if (type === "session.join" && joining) return false;
+  feedback.set("");
+  const sent = client.send(type, payload);
+  if (sent && type === "session.join") joining = true;
+  return sent;
+}
 
 function ping() {
   if (pendingPing) return;
@@ -52,19 +136,36 @@ function ping() {
   }
 }
 
-landingScreen({
+screen = multiplayerScreen({
   status,
   detail,
+  feedback,
+  send,
   onPing: ping,
   onReconnect: () => client.connect(),
-}).mount(document.getElementById("app"));
+  onLeave: () => send("session.leave"),
+});
+screen.root.mount(document.getElementById("app"));
+screen.update(latest, selfId);
+let clock = setInterval(() => screen.refreshTime(), 250);
+
 client.connect();
 
+// pagehide is a built-in browser event that fires when the browser hides the current page while navigating away from it.
 window.addEventListener("pagehide", () => {
+  clearInterval(clock);
   clearTimeout(pingTimer);
   pendingPing = false;
   client.disconnect();
 });
+
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted) client.connect();
+  /*
+  event.persisted?
+  It indicates whether the page was restored from the browser's Back/Forward Cache (BFCache).
+  */
+  if (event.persisted) {
+    clock = setInterval(() => screen.refreshTime(), 250);
+    client.connect();
+  }
 });

@@ -51,6 +51,7 @@ func run(logger *slog.Logger) error {
 
 	// create a WebSocket handler
 	sockets := ws.NewHandler(logger)
+	defer sockets.Close() // Also stop the lobby clock if binding the listener fails.
 
 	// creates and configures an HTTP server
 	server := httpserver.New(":"+port, frontend, sockets, logger)

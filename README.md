@@ -1,6 +1,6 @@
 # Bomberman-DOM
 
-A multiplayer browser game built with the existing custom JavaScript Mini-Framework and Go. **M0 — Project Foundation** provides a temporary arcade landing screen and a working HTTP/WebSocket connection. Gameplay and lobby features belong to later milestones; see [project design](docs/project-design.md).
+A multiplayer browser game built with the existing custom JavaScript Mini-Framework and Go. **M1 — Multiplayer Lobby & Chat** adds registration, exclusive character skins, a shared four-player lobby, live chat, leader-controlled theme selection, matchmaking, and 30-second session resumption. Matches transition to a placeholder; gameplay belongs to M2/M3. See [project design](docs/project-design.md) and the [M1 protocol and behavior](docs/m1-lobby.md).
 
 ## Run locally
 
@@ -11,7 +11,7 @@ go mod download
 go run ./backend/cmd/server
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The page should show **Connected** and **Ping / pong verified**. **Test connection** sends another ping; **Reconnect** opens a fresh connection. Open multiple tabs to try independent connections. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
+Open [http://localhost:8080](http://localhost:8080). The page should show **Connected** and **Ping / pong verified** above registration. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping; **Reconnect** opens a fresh connection and resumes your session. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
 
 Configuration:
 
@@ -37,26 +37,31 @@ backend/
   internal/httpserver/server.go      # net/http routing and static serving
   internal/httpserver/server_test.go # HTTP/WebSocket integration tests
   internal/ws/handler.go             # JSON protocol and connection lifecycle
+  internal/lobby/{lobby.go,lobby_test.go} # Shared lobby, chat, authoritative timers
+  internal/session/session.go       # Secure credentials and reconnect policy
 frontend/
   index.html
   css/main.css
+  assets/{sprites,maps}/            # Original SVG characters and theme illustrations
   framework/                        # Existing Mini-Framework, unchanged
   src/
     main.js                         # Application initialization and ping state
     net/websocket.js                # Reusable JSON WebSocket client
     screens/landing.js              # Framework-rendered temporary screen
+    screens/multiplayer.js          # Registration, lobby, match placeholder
+    components/{characters,profile,chat}.js
 docs/project-design.md
 go.mod
 go.sum
 ```
 
-The original `frontend/framework` and `frontend/src` layout is retained. The demo nickname/lobby flow was replaced with the M0 landing screen. Asset and game modules can be added when those milestones need them.
+The original `frontend/framework` and `frontend/src` layout is retained. The M0 landing module remains available, while the entry point now initializes the M1 screens. The Mini-Framework is unchanged.
 
 ## Architecture and protocol
 
 Go's `net/http` serves `frontend/` at `/` and Gorilla WebSocket at `/ws` on the same listener. The frontend uses the current page's host and chooses `ws://` or `wss://`. Gorilla's default origin check rejects browser origins with a different host; clients without an Origin header are allowed for non-browser tooling.
 
-Each connection has one read loop and one owner of data writes. A mutex protects the active connection registry. Shutdown stops upgrades, sends going-away control frames, closes active sockets, waits for their handlers, and drains HTTP requests. HTTP header and WebSocket write deadlines bound stalled operations. Incoming WebSocket messages are limited to 4 KiB.
+Each connection has one read loop and one writer goroutine with a bounded outgoing queue. A mutex protects the active connection registry; a separate lobby mutex serializes shared state and ordered event enqueueing. Slow consumers are disconnected. Shutdown stops the lobby clock and upgrades, sends going-away control frames, closes active sockets, waits for their handlers, and drains HTTP requests. HTTP header and WebSocket write deadlines bound stalled operations. Incoming WebSocket messages are limited to 4 KiB. Control ping frames every 10 seconds and a 25-second pong deadline detect half-open sockets.
 
 Messages use an extensible `{ "type": "...", "payload": {} }` envelope. M0 supports:
 
@@ -81,6 +86,15 @@ go vet ./...
 go test ./...
 ```
 
-Integration tests use the actual frontend files and a real local HTTP/WebSocket server to cover static assets, same-origin ping/pong, validation and recovery, cross-origin rejection, simultaneous clients, oversized messages, and shutdown. To check interactively, load the app in multiple tabs, select **Test connection**, stop the server to observe disconnection, restart it, and select **Reconnect**.
+Integration tests use the actual frontend files and a real local HTTP/WebSocket server to cover static assets, same-origin ping/pong, validation and recovery, cross-origin rejection, simultaneous clients, oversized messages, shutdown, registration, public/private event separation, leader map selection, chat, session takeover, and leaving. Lobby unit tests use explicit timestamps to verify exact waiting, countdown, and expiration boundaries without sleeps. JavaScript syntax can be checked with `node --check <file>`; Node is only needed for this optional development check.
 
-M0 intentionally has no automatic session reconnection, registration, lobby, chat, maps, movement, or combat. Reconnect is manual; session resumption belongs to later milestones.
+## Test with 2–4 tabs
+
+1. Open fresh tabs at the same URL (rather than duplicating a registered tab, which can copy its sessionStorage). Register unique nicknames and skins. Ordinary tabs and private windows share the server lobby; sessions are tab-local.
+2. Check the occupied skins, player count, your profile highlight, and the leader crown. Edit your nickname/skin using **Change nickname or skin**. Only the leader's theme buttons are enabled.
+3. Send chat with Enter or **Send**. Try an empty message. Nicknames and messages containing markup display as plain text.
+4. With two or three connected players, wait for the first player's 20-second waiting period to finish. Four connected players trigger the 10-second countdown immediately. All players receive the same server deadline and match placeholder.
+5. During a countdown, leave or navigate away until only one player remains connected; the countdown cancels. Disconnected slots remain reserved for 30 seconds. Refresh or **Reconnect** within that period to resume the same identity. After expiration, the skin/slot is released and leadership transfers if needed.
+6. **Leave lobby** releases a slot immediately; closing a tab uses the grace period. In the placeholder, **Leave match** releases your session. Once everyone leaves/expires, the shared lobby resets for another test.
+
+All state is in memory and is cleared when Go restarts. Reconnect is manual after a dropped connection; refresh resumes automatically using sessionStorage. No gameplay, map generation, movement, combat, or game simulation is implemented.
