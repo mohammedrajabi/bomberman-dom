@@ -1,36 +1,70 @@
-import { element, state, createRouter } from "../framework/index.js";
+import { state } from "../framework/index.js";
+import { createSocketClient } from "./net/websocket.js";
+import { landingScreen } from "./screens/landing.js";
 
-const app = document.getElementById("app");
+const status = state("Connecting…");
+const detail = state("Opening a connection to the server.");
+let pingTimer;
+let pingStarted;
+let pendingPing = false;
 
-const nickname = state("");
-
-const heading = element("h1").text("Bomberman DOM");
-
-const input = element("input").attr("placeholder", "Enter your nickname");
-
-const button = element("button")
-  .text("Join Game")
-  .on("click", () => {
-    const name = input.node.value.trim();
-
-    if (!name) return;
-
-    nickname.set(name);
-    router.navigate("/lobby");
-  });
-
-const screen = element("main").mount(app);
-
-const router = createRouter({
-  "/": () => {
-    screen.clear();
-    screen.children(heading, input, button);
+const client = createSocketClient({
+  onStatus(value) {
+    status.set(value);
+    if (value === "Connected") {
+      ping();
+    } else {
+      clearTimeout(pingTimer);
+      pendingPing = false;
+      detail.set(
+        value === "Connecting…"
+          ? "Opening a connection to the server."
+          : "Connection unavailable. Check the server, then reconnect.",
+      );
+    }
   },
-
-  "/lobby": () => {
-    screen.clear();
-    screen.child(element("h2").text(`Welcome, ${nickname.get()}!`));
+  onMessage(message) {
+    if (message.type === "server.pong" && pendingPing) {
+      clearTimeout(pingTimer);
+      pendingPing = false;
+      detail.set(
+        `Ping / pong verified · ${Math.round(performance.now() - pingStarted)} ms round trip`,
+      );
+    } else if (message.type === "server.error") {
+      detail.set(message.payload.message ?? "The server rejected the message.");
+    }
+  },
+  onError(message) {
+    detail.set(message);
   },
 });
 
-router.start();
+function ping() {
+  if (pendingPing) return;
+  pingStarted = performance.now();
+  if (client.send("client.ping")) {
+    pendingPing = true;
+    detail.set("Waiting for server.pong…");
+    pingTimer = setTimeout(() => {
+      pendingPing = false;
+      detail.set("Ping timed out. Reconnect to try again.");
+    }, 5000);
+  }
+}
+
+landingScreen({
+  status,
+  detail,
+  onPing: ping,
+  onReconnect: () => client.connect(),
+}).mount(document.getElementById("app"));
+client.connect();
+
+window.addEventListener("pagehide", () => {
+  clearTimeout(pingTimer);
+  pendingPing = false;
+  client.disconnect();
+});
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) client.connect();
+});

@@ -1,0 +1,156 @@
+:root {
+  color-scheme: dark;
+  font-family: "Courier New", monospace;
+  color: #f0f3ff;
+  background: #101427;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 280px;
+}
+
+button {
+  font: inherit;
+}
+
+.arcade {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem clamp(1rem, 5vw, 5rem);
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #ffffff03 3px 4px);
+}
+
+.masthead,
+footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  font-size: .875rem;
+  letter-spacing: .08em;
+  color: #a8b5d7;
+}
+
+.masthead {
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid #35405f;
+}
+
+.masthead span:first-child {
+  color: #a1f771;
+  font-weight: bold;
+}
+
+.cabinet {
+  width: min(100%, 780px);
+  margin: auto;
+  padding: 3.5rem 0;
+  text-align: center;
+}
+
+.eyebrow {
+  font-size: .875rem;
+  letter-spacing: .13em;
+  color: #a1f771;
+}
+
+h1 {
+  font-size: clamp(1.8rem, 7vw, 4.75rem);
+  line-height: 1.15;
+  margin: 1.5rem 0;
+  letter-spacing: -.06em;
+  text-shadow: 4px 4px #5746a4;
+}
+
+h1 span {
+  display: block;
+}
+
+.title-dom {
+  color: #ffce63;
+  font-size: .65em;
+  letter-spacing: .08em;
+  margin-top: .4rem;
+}
+
+.intro {
+  color: #c2cce6;
+  line-height: 1.6;
+}
+
+.connection {
+  margin: 2.5rem 0 1.5rem;
+  padding: 1.5rem;
+  background: #191f39;
+  border: 2px solid #475171;
+  box-shadow: 6px 6px #080b16;
+}
+
+.status {
+  font-size: 1.5rem;
+  font-weight: bold;
+  margin: .8rem 0;
+}
+
+.detail {
+  color: #c2cce6;
+  line-height: 1.5;
+  min-height: 1.5em;
+}
+
+.actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+button {
+  padding: .9rem 1.25rem;
+  border: 2px solid #a1f771;
+  background: #a1f771;
+  color: #101427;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 4px 4px #080b16;
+}
+
+button.secondary {
+  background: transparent;
+  color: #f0f3ff;
+  border-color: #6c7caa;
+}
+
+button:hover {
+  filter: brightness(1.15);
+}
+
+button:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px #080b16;
+}
+
+button:focus-visible {
+  outline: 3px solid #ffce63;
+  outline-offset: 5px;
+}
+
+.footnote {
+  margin: 2rem auto 0;
+  max-width: 34rem;
+  color: #a8b5d7;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+
+footer {
+  padding-top: 1.25rem;
+  border-top: 1px solid #35405f;
+}

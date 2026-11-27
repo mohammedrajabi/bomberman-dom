@@ -1,0 +1,8 @@
+/bin/
+/coverage.out
+*.test
+*.exe
+.env
+.env.local
+.DS_Store
+Thumbs.db
