@@ -3,12 +3,14 @@ package lobby
 
 import (
 	"encoding/json"
+	"math/rand/v2"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
+	"bomberman-dom/backend/internal/game"
 	"bomberman-dom/backend/internal/session"
 )
 
@@ -28,12 +30,7 @@ type Peer interface {
 	Active() bool
 }
 
-type Player struct {
-	ID        string `json:"id"`
-	Nickname  string `json:"nickname"`
-	SkinID    string `json:"skinId"`
-	Connected bool   `json:"connected"`
-}
+type Player = game.Identity
 
 type member struct {
 	Player
@@ -82,6 +79,7 @@ type Manager struct {
 	waiting   time.Time
 	countdown time.Time
 	match     *Match
+	game      *game.Game // All access is serialized by mu, including simulation ticks.
 }
 
 func New() *Manager {
@@ -147,6 +145,12 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 		m.broadcast(now)
 	}
 
+	// Handle movement inputs separately to avoid unnecessary lobby processing.
+	if event == "game.input" {
+		m.handleInput(peer, raw, now)
+		return
+	}
+
 	var payload struct {
 		Nickname string `json:"nickname"`
 		SkinID   string `json:"skinId"`
@@ -175,7 +179,7 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 			return
 		}
 		if m.match != nil {
-			failure(peer, "session.rejected", "match_started", "A match has already started.")
+			failure(peer, "session.rejected", "match_started", "Match in progress. Please wait until the lobby becomes available.")
 			return
 		}
 		if len(m.players) >= 4 {
@@ -220,6 +224,9 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 			old.Close()
 		}
 		target.peer, target.Connected, target.expires = peer, true, time.Time{}
+		if m.game != nil {
+			m.game.SetConnection(target.ID, true, false)
+		}
 		m.watchers[peer] = true
 		m.accept(peer, target)
 	case "profile.update", "lobby.map_select", "chat.send", "session.leave":
@@ -296,11 +303,14 @@ func (m *Manager) accept(peer Peer, p *member) {
 	peer.Send("session.accepted", map[string]string{"playerId": p.ID, "token": p.token})
 	peer.Send("chat.history", map[string]any{"messages": append([]ChatMessage{}, m.history...)})
 	if m.match != nil {
-		peer.Send("game.started", m.match)
+		peer.Send("game.started", m.game.Started())
 	}
 }
 
 func (m *Manager) remove(target *member) {
+	if m.game != nil {
+		m.game.SetConnection(target.ID, false, true)
+	}
 	for i, p := range m.players {
 		if p == target {
 			m.players = append(m.players[:i], m.players[i+1:]...)
@@ -309,6 +319,7 @@ func (m *Manager) remove(target *member) {
 	}
 	if len(m.players) == 0 {
 		m.waiting, m.countdown, m.match = time.Time{}, time.Time{}, nil
+		m.game = nil
 		m.mapID, m.history = "classic", []ChatMessage{}
 	}
 }
@@ -319,6 +330,9 @@ func (m *Manager) Disconnect(peer Peer, now time.Time) {
 	delete(m.watchers, peer)
 	if p := m.find(peer); p != nil {
 		p.peer, p.Connected, p.expires = nil, false, now.Add(session.GracePeriod)
+		if m.game != nil {
+			m.game.SetConnection(p.ID, false, false)
+		}
 		m.advance(now)
 		m.broadcast(now)
 	}
@@ -329,6 +343,14 @@ func (m *Manager) Tick(now time.Time) {
 	defer m.mu.Unlock()
 	if m.advance(now) {
 		m.broadcast(now)
+	}
+	if m.game != nil && m.game.Advance(now) {
+		snapshot := m.game.Snapshot()
+		for _, p := range m.players {
+			if p.peer != nil {
+				p.peer.Send("game.snapshot", snapshot)
+			}
+		}
 	}
 }
 
@@ -367,15 +389,42 @@ func (m *Manager) advance(now time.Time) bool {
 			players = append(players, p.Player)
 		}
 		m.match = &Match{ID: session.ID(), MapID: m.mapID, Players: players, StartedAt: now.UnixMilli()}
+		m.game = game.New(m.match.ID, m.mapID, players, now, rand.Int64())
 		m.countdown = time.Time{}
 		for _, p := range m.players {
 			if p.peer != nil {
-				p.peer.Send("game.started", m.match)
+				p.peer.Send("game.started", m.game.Started())
 			}
 		}
 		changed = true
 	}
 	return changed
+}
+
+// handleInput validates incoming player movement requests
+// and forwards them to the game engine.
+func (m *Manager) handleInput(peer Peer, raw json.RawMessage, now time.Time) {
+	p := m.find(peer)
+	if p == nil {
+		failure(peer, "server.error", "not_registered", "Join the lobby before sending movement input.")
+		return
+	}
+	if m.game == nil {
+		failure(peer, "server.error", "not_in_match", "Movement is available after the match starts.")
+		return
+	}
+	var input struct {
+		Sequence  *uint64 `json:"sequence"`
+		Direction string  `json:"direction"`
+		Moving    *bool   `json:"moving"`
+	}
+	if err := json.Unmarshal(raw, &input); err != nil || input.Sequence == nil || input.Moving == nil {
+		failure(peer, "server.error", "invalid_input", "Input requires an integer sequence, direction, and boolean moving flag.")
+		return
+	}
+	if code, message := m.game.Input(p.ID, game.Input{Sequence: *input.Sequence, Direction: input.Direction, Moving: *input.Moving}, now); code != "" {
+		failure(peer, "server.error", code, message)
+	}
 }
 
 func millis(t time.Time) int64 {
@@ -385,6 +434,8 @@ func millis(t time.Time) int64 {
 	return t.UnixMilli()
 }
 
+// snapshot collects the current lobby state, including players,
+// leadership, map selection, countdown deadlines, and match status.
 func (m *Manager) snapshot(now time.Time) State {
 	state := State{Players: []Player{}, PlayerCount: len(m.players), MapID: m.mapID, Status: "waiting", WaitingDeadline: millis(m.waiting), CountdownDeadline: millis(m.countdown), ServerTime: now.UnixMilli(), Match: m.match}
 	for _, p := range m.players {

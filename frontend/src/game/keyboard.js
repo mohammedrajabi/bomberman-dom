@@ -1,0 +1,88 @@
+const directions = {
+  w: "up",
+  arrowup: "up",
+  s: "down",
+  arrowdown: "down",
+  a: "left",
+  arrowleft: "left",
+  d: "right",
+  arrowright: "right",
+};
+
+function typing(target) {
+  return (
+    target?.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName)
+  );
+}
+
+// Last pressed direction wins. Listeners only exist while the game is active.
+export function createKeyboardController(
+  send,
+  { target = window, page = document } = {},
+) {
+  const held = new Map();
+  let sequence = 0;
+  let direction = "down";
+  let moving = false;
+
+  function update() {
+    const next = [...held.values()].at(-1);
+    const nextMoving = !!next;
+    const nextDirection = next ?? direction;
+    if (nextMoving === moving && nextDirection === direction) return;
+    moving = nextMoving;
+    direction = nextDirection;
+    send({ sequence: ++sequence, direction, moving });
+  }
+
+  function stop() {
+    held.clear();
+    update();
+  }
+  function keydown(event) {
+    if (typing(event.target)) return;
+    const key = event.key.toLowerCase();
+    if (key === " " || key === "spacebar") {
+      event.preventDefault();
+      return;
+    }
+    const next = directions[key];
+    if (!next) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    held.set(event.code || key, next);
+    update();
+  }
+  function keyup(event) {
+    const key = event.key.toLowerCase();
+    if (!directions[key]) return;
+    if (!typing(event.target)) event.preventDefault();
+    held.delete(event.code || key);
+    update();
+  }
+  function focus(event) {
+    if (typing(event.target)) stop();
+  }
+  function visibility() {
+    if (page.hidden) stop();
+  }
+
+  target.addEventListener("keydown", keydown);
+  target.addEventListener("keyup", keyup);
+  target.addEventListener("blur", stop);
+  target.addEventListener("focusin", focus);
+  page.addEventListener("visibilitychange", visibility);
+  return {
+    stop,
+    destroy({ notify = true } = {}) {
+      if (notify) stop();
+      else held.clear();
+      target.removeEventListener("keydown", keydown);
+      target.removeEventListener("keyup", keyup);
+      target.removeEventListener("blur", stop);
+      target.removeEventListener("focusin", focus);
+      page.removeEventListener("visibilitychange", visibility);
+    },
+  };
+}

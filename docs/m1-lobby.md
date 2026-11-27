@@ -1,5 +1,7 @@
 # M1 — Multiplayer lobby and chat
 
+This documents the M1 baseline. M2 extends `game.started`, replaces its placeholder with a real arena, and runs the shared clock at 50 ms; see [M2 gameplay](m2-gameplay.md) for the current game lifecycle and protocol. Lobby/session/chat rules below remain in use.
+
 M1 extends the existing Go HTTP/Gorilla WebSocket foundation. There is one shared lobby, no rooms, database, frontend build, or gameplay simulation. Six original SVG characters and three decorative SVG landscapes are illustrations, not generated game maps.
 
 ## Shared state and timing

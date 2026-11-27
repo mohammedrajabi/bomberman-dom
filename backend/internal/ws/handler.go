@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"bomberman-dom/backend/internal/game"
 	"bomberman-dom/backend/internal/lobby"
 
 	"github.com/gorilla/websocket"
@@ -37,20 +38,20 @@ func NewHandler(logger *slog.Logger) *Handler {
 	h := &Handler{logger: logger, clients: make(map[*websocket.Conn]struct{}), lobby: lobby.New(), stop: make(chan struct{})}
 	h.wg.Add(1)
 
-	// starts a background goroutine that updates the lobby every 100 milliseconds.
+	// One clock advances both the lobby and active match at 20 Hz.
 	go func() {
 		/* Why use a ticker for Bomberman?
 		Imagine two players join the waiting lobby.
 		The server needs to monitor the waiting period and eventually start the countdown, even if neither player sends another WebSocket message.
 		Without the background goroutine, lobby updates might depend on receiving messages from players.
-		With the ticker, the server checks the lobby state independently every 100 milliseconds. */
+		With the ticker, the server checks lobby and game state independently at the fixed timestep. */
 		defer h.wg.Done()
-		ticker := time.NewTicker(100 * time.Millisecond) // It sends a timestamp through ticker.C approximately every 100 milliseconds.
+		ticker := time.NewTicker(game.Step)
 		defer ticker.Stop()
 		for {
 			select {
 			case now := <-ticker.C:
-				h.lobby.Tick(now) // this executes every 100 ms
+				h.lobby.Tick(now)
 			case <-h.stop:
 				return
 			}

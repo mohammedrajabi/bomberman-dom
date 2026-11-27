@@ -2,6 +2,7 @@ import { element, state } from "../../framework/index.js";
 import { character } from "../components/characters.js";
 import { profileForm } from "../components/profile.js";
 import { chatPanel } from "../components/chat.js";
+import { gameScreen } from "./game.js";
 
 export function multiplayerScreen({
   status,
@@ -86,24 +87,7 @@ export function multiplayerScreen({
     .class("lobby-grid")
     .attr("hidden", true)
     .children(playerPanel, mapPanel, chat.root);
-  const matchRoster = element("div").class("match-roster");
-  const matchTitle = element("p").class("eyebrow");
-  const placeholder = element("section")
-    .class("panel match-placeholder")
-    .attr("hidden", true)
-    .children(
-      matchTitle,
-      element("h1").text("MATCH STARTING"),
-      element("p")
-        .class("muted")
-        .text("Roster locked. Gameplay arrives in M2/M3."),
-      matchRoster,
-      element("button")
-        .attr("type", "button")
-        .class("secondary")
-        .text("Leave match")
-        .on("click", onLeave),
-    );
+  const game = gameScreen({ send, onLeave });
   const root = element("main")
     .class("multiplayer")
     .children(
@@ -132,9 +116,9 @@ export function multiplayerScreen({
       error,
       registration,
       lobby,
-      placeholder,
+      game.root,
       element("footer").children(
-        element("span").text("MULTIPLAYER LOBBY · M1"),
+        element("span").text("MULTIPLAYER ARENA · M2"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),
       ),
     );
@@ -143,6 +127,7 @@ export function multiplayerScreen({
   let online = false;
   let offset = 0;
   let signatures = {};
+  let chatInGame = false;
   function refreshTime() {
     if (!latest) return;
     const now = Date.now() + offset;
@@ -172,11 +157,17 @@ export function multiplayerScreen({
     const started = !!self && latest.status === "started";
     registration.attr("hidden", !!self);
     lobby.attr("hidden", !self || started);
-    placeholder.attr("hidden", !started);
+    root.attr("data-playing", started);
+    game.setActive(started, online);
+    if (started !== chatInGame) {
+      (started ? game.sidebar : lobby).child(chat.root);
+      chatInGame = started;
+    }
+    if (!currentId) game.reset();
     count.text(`${latest.playerCount} / 4 PLAYERS`);
     joinNotice.text(
       latest.status === "started"
-        ? "A match has started. Its roster is locked until all players leave."
+        ? "Match in progress. Registration opens when all players leave."
         : latest.playerCount >= 4
           ? "Lobby full. Disconnected players keep their reserved slots for 30 seconds."
           : "Six original characters. Each skin can belong to one player at a time.",
@@ -240,23 +231,17 @@ export function multiplayerScreen({
         ? "You lead. Choose the arena theme."
         : "The lobby leader chooses the theme.",
     );
-    if (started && latest.match && signatures.match !== latest.match.id) {
-      matchTitle.text(`${latest.match.mapId.toUpperCase()} · ROSTER LOCKED`);
-      matchRoster.clear();
-      for (const p of latest.match.players)
-        matchRoster.child(
-          element("article").children(
-            character(p.skinId),
-            element("strong").text(p.nickname),
-          ),
-        );
-      signatures.match = latest.match.id;
-    }
     refreshTime();
   }
   return {
     root,
     chat,
+    startGame(data, id) {
+      game.start(data, id);
+    },
+    gameSnapshot(data) {
+      game.snapshot(data);
+    },
     update(value, id) {
       latest = value;
       currentId = id;
