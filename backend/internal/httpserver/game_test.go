@@ -82,6 +82,23 @@ func TestFourPlayerGameOverWebSocket(t *testing.T) {
 	if !reflect.DeepEqual(restored.Arena, initial.Arena) || math.Abs(restored.Players[0].X-x) > 1e-6 {
 		t.Fatal("resume did not restore current arena/position")
 	}
+	sendEvent(t, replacement, "game.bomb", map[string]any{"matchId": restored.ID, "ownerId": "forged", "x": 999})
+	var placed struct {
+		Event string    `json:"event"`
+		Data  game.Bomb `json:"data"`
+	}
+	_ = json.Unmarshal(readEvent(t, replacement, "game.event"), &placed)
+	if placed.Event != "bomb.placed" || placed.Data.OwnerID != restored.Players[0].ID || placed.Data.X != int(x) {
+		t.Fatal("bomb protocol did not use authenticated identity/position")
+	}
+	var remote struct {
+		Event string    `json:"event"`
+		Data  game.Bomb `json:"data"`
+	}
+	_ = json.Unmarshal(readEvent(t, clients[1], "game.event"), &remote)
+	if remote.Data.ID != placed.Data.ID || remote.Data.ExplodeAt != placed.Data.ExplodeAt {
+		t.Fatal("bomb placement not synchronized")
+	}
 	sendEvent(t, replacement, "chat.send", map[string]string{"text": "Chat still works in game"})
 	if message := string(readEvent(t, clients[1], "chat.message")); message == "" {
 		t.Fatal("missing in-game chat")

@@ -2,6 +2,7 @@ import { element } from "../../framework/index.js";
 import { character } from "../components/characters.js";
 import { createKeyboardController } from "../game/keyboard.js";
 import { createTimeline } from "../game/interpolation.js";
+import { combatRenderer } from "../game/combat.js";
 
 export function gameScreen({ send, onLeave }) {
   const hud = element("div")
@@ -13,8 +14,16 @@ export function gameScreen({ send, onLeave }) {
     .class("game-arena")
     .attr("tabindex", "0")
     .attr("role", "group")
-    .attr("aria-label", "Game arena. Use WASD or arrow keys to move.")
+    .attr(
+      "aria-label",
+      "Game arena. WASD or arrows to move. Space to place a bomb.",
+    )
     .children(tiles, actors);
+  const combat = combatRenderer(arena);
+  const spectator = element("p")
+    .class("spectator-notice")
+    .attr("role", "status")
+    .attr("hidden", true);
   const title = element("span").class("eyebrow");
   const sidebar = element("aside").class("game-sidebar");
   const root = element("section")
@@ -25,12 +34,13 @@ export function gameScreen({ send, onLeave }) {
         .class("game-stage")
         .children(
           hud,
+          spectator,
           arena,
           element("div")
             .class("game-controls")
             .children(
               title,
-              element("span").text("WASD / arrows · Space reserved for M3"),
+              element("span").text("WASD / arrows · Space: bomb"),
               element("button")
                 .attr("type", "button")
                 .class("secondary compact")
@@ -52,6 +62,12 @@ export function gameScreen({ send, onLeave }) {
   let previousFrame;
   let measuredAt;
   let intervals = [];
+  let running = false;
+  let eliminated = false;
+  let ended = false;
+  let tileNodes = [];
+  let lastState = -1;
+  let spectatorText;
 
   function render(now) {
     for (const player of timeline.sample(now)) {
@@ -101,24 +117,62 @@ export function gameScreen({ send, onLeave }) {
       intervals = [];
       measuredAt = now;
     }
-    frameId = requestAnimationFrame(render);
+    if (running) frameId = requestAnimationFrame(render);
   }
 
   function reconcile() {
-    const active = visible && online && ready;
-    if (active && !keyboard) {
-      keyboard = createKeyboardController(
-        (input) => online && send("game.input", input),
-      );
+    const animate = visible && online && ready && !ended;
+    const active = animate && !eliminated;
+    if (animate && !running) {
+      running = true;
       previousFrame = undefined;
       measuredAt = undefined;
       intervals = [];
       frameId = requestAnimationFrame(render);
+    } else if (!animate && running) {
+      running = false;
+      cancelAnimationFrame(frameId);
+    }
+    if (active && !keyboard) {
+      keyboard = createKeyboardController(
+        (input) => online && send("game.input", { ...input, matchId }),
+        { onBomb: () => online && send("game.bomb", { matchId }) },
+      );
     } else if (!active && keyboard) {
       keyboard.destroy({ notify: false });
       keyboard = undefined;
-      cancelAnimationFrame(frameId);
     }
+  }
+
+  function applyCombat(data) {
+    combat.snapshot(data);
+    ended = data.status === "ended";
+    const self = data.players.find((p) => p.id === selfId);
+    eliminated = !!self?.eliminated;
+    const notice = `${eliminated}/${ended}/${data.activePlayers}`;
+    if (notice !== spectatorText) {
+      spectator
+        .attr("hidden", !eliminated || ended)
+        .text(
+          `You have been eliminated. Spectating · ${data.activePlayers} players remaining · Match in progress`,
+        );
+      spectatorText = notice;
+    }
+    for (const player of data.players) {
+      const row = rows.get(player.id);
+      if (!row) continue;
+      const flags = `${player.lives}/${player.eliminated}/${player.invincibleUntil > data.serverTime}`;
+      if (row.combat !== flags) {
+        row.actor
+          .attr("data-eliminated", player.eliminated)
+          .attr("data-invincible", player.invincibleUntil > data.serverTime);
+        row.lives.text(
+          player.eliminated ? "Eliminated" : `Lives: ${player.lives} / 3`,
+        );
+        row.combat = flags;
+      }
+    }
+    reconcile();
   }
 
   return {
@@ -132,10 +186,14 @@ export function gameScreen({ send, onLeave }) {
         tiles.clear();
         actors.clear();
         hud.clear();
+        tileNodes = [];
         arena.attr("data-theme", data.mapId).attr("data-match-id", data.id);
         title.text(data.mapId.toUpperCase());
-        for (const type of data.arena.tiles)
-          tiles.child(element("div").class(`arena-tile tile-${type}`));
+        for (const type of data.arena.tiles) {
+          const tile = element("div").class(`arena-tile tile-${type}`);
+          tiles.child(tile);
+          tileNodes.push(tile);
+        }
         for (const player of data.players) {
           const name = `${player.nickname}${player.id === selfId ? " (you)" : ""}`;
           const actor = element("div")
@@ -147,30 +205,46 @@ export function gameScreen({ send, onLeave }) {
               element("span").class("actor-name").text(player.nickname),
             );
           const status = element("span").class("muted");
+          const lives = element("span").class("life-count");
           hud.child(
             element("article")
               .attr("data-self", player.id === selfId)
               .children(
                 character(player.skinId),
-                element("div").children(element("strong").text(name), status),
+                element("div").children(
+                  element("strong").text(name),
+                  status,
+                  lives,
+                ),
               ),
           );
           actors.child(actor);
-          rows.set(player.id, { actor, status });
+          rows.set(player.id, { actor, status, lives });
         }
       }
       timeline.reset(data, performance.now());
+      lastState = data.stateSequence ?? data.tick;
+      combat.start(data.id, tileNodes, data.arena.tiles, data.eventSequence);
       ready = true;
-      reconcile();
+      applyCombat(data);
     },
     snapshot(data) {
-      if (ready) timeline.push(data, performance.now());
+      const order = data.stateSequence ?? data.tick;
+      if (!ready || data.matchId !== matchId || order <= lastState) return;
+      lastState = order;
+      timeline.push(data, performance.now());
+      applyCombat(data);
+    },
+    event(data) {
+      if (ready) combat.event(data);
     },
     setActive(value, connected) {
       visible = value;
       online = connected;
       if (!connected) ready = false; // Resume must deliver a fresh authoritative state first.
       root.attr("hidden", !visible);
+      root.attr("data-online", connected);
+      if (!visible) combat.clear();
       reconcile();
     },
     reset() {

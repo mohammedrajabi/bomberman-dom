@@ -19,12 +19,13 @@ function typing(target) {
 // Last pressed direction wins. Listeners only exist while the game is active.
 export function createKeyboardController(
   send,
-  { target = window, page = document } = {},
+  { target = window, page = document, onBomb = () => {} } = {},
 ) {
   const held = new Map();
   let sequence = 0;
   let direction = "down";
   let moving = false;
+  let spaceHeld = false;
 
   function update() {
     const next = [...held.values()].at(-1);
@@ -37,6 +38,7 @@ export function createKeyboardController(
   }
 
   function stop() {
+    spaceHeld = false;
     held.clear();
     update();
   }
@@ -45,6 +47,10 @@ export function createKeyboardController(
     const key = event.key.toLowerCase();
     if (key === " " || key === "spacebar") {
       event.preventDefault();
+      if (!event.repeat && !spaceHeld) {
+        spaceHeld = true;
+        onBomb();
+      }
       return;
     }
     const next = directions[key];
@@ -56,6 +62,10 @@ export function createKeyboardController(
   }
   function keyup(event) {
     const key = event.key.toLowerCase();
+    if (key === " " || key === "spacebar") {
+      spaceHeld = false;
+      return;
+    }
     if (!directions[key]) return;
     if (!typing(event.target)) event.preventDefault();
     held.delete(event.code || key);

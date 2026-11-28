@@ -1,7 +1,7 @@
 // All players, including the local one, use authoritative snapshots with a
 // short interpolation delay. No client prediction or extrapolation is applied.
 // to provide smooth movement between network updates.
-export function createTimeline(delay = 100) {
+export function createTimeline(delay = 80) {
   let frames = [];
   let offset;
   let matchId;
@@ -15,7 +15,9 @@ export function createTimeline(delay = 100) {
   function push(snapshot, receivedAt) {
     if (
       snapshot.matchId !== matchId ||
-      (frames.length && snapshot.tick <= frames.at(-1).tick)
+      (frames.length &&
+        (snapshot.stateSequence ?? snapshot.tick) <=
+          (frames.at(-1).stateSequence ?? frames.at(-1).tick))
     )
       return false;
     const measured = snapshot.serverTime - receivedAt;

@@ -57,33 +57,37 @@ type Match struct {
 }
 
 type State struct {
-	Players           []Player `json:"players"`
-	PlayerCount       int      `json:"playerCount"`
-	ConnectedCount    int      `json:"connectedCount"`
-	LeaderID          string   `json:"leaderId"`
-	MapID             string   `json:"mapId"`
-	Status            string   `json:"status"`
-	WaitingDeadline   int64    `json:"waitingDeadline"`
-	CountdownDeadline int64    `json:"countdownDeadline"`
-	ServerTime        int64    `json:"serverTime"`
-	Match             *Match   `json:"match,omitempty"`
+	Players           []Player     `json:"players"`
+	PlayerCount       int          `json:"playerCount"`
+	ConnectedCount    int          `json:"connectedCount"`
+	LeaderID          string       `json:"leaderId"`
+	MapID             string       `json:"mapId"`
+	Status            string       `json:"status"`
+	WaitingDeadline   int64        `json:"waitingDeadline"`
+	CountdownDeadline int64        `json:"countdownDeadline"`
+	ServerTime        int64        `json:"serverTime"`
+	Match             *Match       `json:"match,omitempty"`
+	Result            *game.Result `json:"result,omitempty"`
+	ReturnedPlayerIDs []string     `json:"returnedPlayerIds"`
 }
 
 // This Manager struct is responsible for managing the multiplayer lobby state in your Bomberman game.
 type Manager struct {
-	mu        sync.Mutex
-	players   []*member     // Registration order also determines leadership.
-	watchers  map[Peer]bool // Tracks peers subscribed to lobby updates.
-	history   []ChatMessage
-	mapID     string
-	waiting   time.Time
-	countdown time.Time
-	match     *Match
-	game      *game.Game // All access is serialized by mu, including simulation ticks.
+	mu              sync.Mutex
+	players         []*member     // Registration order also determines leadership.
+	watchers        map[Peer]bool // Tracks peers subscribed to lobby updates.
+	history         []ChatMessage
+	mapID           string
+	waiting         time.Time
+	countdown       time.Time
+	match           *Match
+	game            *game.Game // All access is serialized by mu, including simulation ticks.
+	returned        map[string]bool
+	resultAnnounced bool
 }
 
 func New() *Manager {
-	return &Manager{watchers: make(map[Peer]bool), mapID: "classic", history: []ChatMessage{}}
+	return &Manager{watchers: make(map[Peer]bool), mapID: "classic", history: []ChatMessage{}, returned: make(map[string]bool)}
 }
 
 // Helper function that sends an error response back to the client.
@@ -148,6 +152,10 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 	// Handle movement inputs separately to avoid unnecessary lobby processing.
 	if event == "game.input" {
 		m.handleInput(peer, raw, now)
+		return
+	}
+	if event == "game.bomb" || event == "game.return_to_lobby" {
+		m.handleCombat(peer, event, raw, now)
 		return
 	}
 
@@ -294,6 +302,7 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 	}
 
 	m.advance(now)
+	m.publishGame(now, false)
 	m.broadcast(now)
 }
 
@@ -304,6 +313,9 @@ func (m *Manager) accept(peer Peer, p *member) {
 	peer.Send("chat.history", map[string]any{"messages": append([]ChatMessage{}, m.history...)})
 	if m.match != nil {
 		peer.Send("game.started", m.game.Started())
+		if result := m.game.Result(); result != nil {
+			peer.Send("game.ended", result)
+		}
 	}
 }
 
@@ -320,6 +332,7 @@ func (m *Manager) remove(target *member) {
 	if len(m.players) == 0 {
 		m.waiting, m.countdown, m.match = time.Time{}, time.Time{}, nil
 		m.game = nil
+		m.returned, m.resultAnnounced = make(map[string]bool), false
 		m.mapID, m.history = "classic", []ChatMessage{}
 	}
 }
@@ -344,13 +357,8 @@ func (m *Manager) Tick(now time.Time) {
 	if m.advance(now) {
 		m.broadcast(now)
 	}
-	if m.game != nil && m.game.Advance(now) {
-		snapshot := m.game.Snapshot()
-		for _, p := range m.players {
-			if p.peer != nil {
-				p.peer.Send("game.snapshot", snapshot)
-			}
-		}
+	if m.game != nil {
+		m.publishGame(now, false)
 	}
 }
 
@@ -364,6 +372,12 @@ func (m *Manager) advance(now time.Time) bool {
 			m.remove(p)
 			changed = true
 		}
+	}
+	if m.game != nil && m.game.Result() != nil && m.allReturned() {
+		m.match, m.game = nil, nil
+		m.returned, m.resultAnnounced = make(map[string]bool), false
+		m.waiting, m.countdown = now.Add(WaitPeriod), time.Time{}
+		changed = true
 	}
 	if m.match != nil || len(m.players) == 0 {
 		return changed
@@ -390,6 +404,7 @@ func (m *Manager) advance(now time.Time) bool {
 		}
 		m.match = &Match{ID: session.ID(), MapID: m.mapID, Players: players, StartedAt: now.UnixMilli()}
 		m.game = game.New(m.match.ID, m.mapID, players, now, rand.Int64())
+		m.resultAnnounced = false
 		m.countdown = time.Time{}
 		for _, p := range m.players {
 			if p.peer != nil {
@@ -414,12 +429,17 @@ func (m *Manager) handleInput(peer Peer, raw json.RawMessage, now time.Time) {
 		return
 	}
 	var input struct {
+		MatchID   string  `json:"matchId"`
 		Sequence  *uint64 `json:"sequence"`
 		Direction string  `json:"direction"`
 		Moving    *bool   `json:"moving"`
 	}
 	if err := json.Unmarshal(raw, &input); err != nil || input.Sequence == nil || input.Moving == nil {
 		failure(peer, "server.error", "invalid_input", "Input requires an integer sequence, direction, and boolean moving flag.")
+		return
+	}
+	if input.MatchID != "" && input.MatchID != m.game.ID {
+		failure(peer, "server.error", "wrong_match", "This input belongs to another match.")
 		return
 	}
 	if code, message := m.game.Input(p.ID, game.Input{Sequence: *input.Sequence, Direction: input.Direction, Moving: *input.Moving}, now); code != "" {
@@ -438,8 +458,12 @@ func millis(t time.Time) int64 {
 // leadership, map selection, countdown deadlines, and match status.
 func (m *Manager) snapshot(now time.Time) State {
 	state := State{Players: []Player{}, PlayerCount: len(m.players), MapID: m.mapID, Status: "waiting", WaitingDeadline: millis(m.waiting), CountdownDeadline: millis(m.countdown), ServerTime: now.UnixMilli(), Match: m.match}
+	state.ReturnedPlayerIDs = []string{}
 	for _, p := range m.players {
 		state.Players = append(state.Players, p.Player)
+		if m.returned[p.ID] {
+			state.ReturnedPlayerIDs = append(state.ReturnedPlayerIDs, p.ID)
+		}
 		if p.Connected {
 			state.ConnectedCount++
 		}
@@ -453,7 +477,100 @@ func (m *Manager) snapshot(now time.Time) State {
 	if m.match != nil {
 		state.Status = "started"
 	}
+	if m.game != nil && m.game.Result() != nil {
+		state.Status, state.Result = "ended", m.game.Result()
+	}
 	return state
+}
+
+func (m *Manager) allReturned() bool {
+	if len(m.players) == 0 {
+		return false
+	}
+	for _, p := range m.players {
+		if !m.returned[p.ID] {
+			return false
+		}
+	}
+	return true
+}
+
+func (m *Manager) handleCombat(peer Peer, event string, raw json.RawMessage, now time.Time) {
+	p := m.find(peer)
+	if p == nil {
+		failure(peer, "server.error", "not_registered", "Join the lobby before performing this action.")
+		return
+	}
+	if m.game == nil {
+		failure(peer, "server.error", "not_in_match", "There is no active match.")
+		return
+	}
+	var payload struct {
+		MatchID string `json:"matchId"`
+	}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		failure(peer, "server.error", "invalid_payload", "matchId must be a string.")
+		return
+	}
+	if payload.MatchID != "" && payload.MatchID != m.game.ID {
+		failure(peer, "server.error", "wrong_match", "This action belongs to another match.")
+		return
+	}
+	if event == "game.bomb" {
+		if code, message := m.game.PlaceBomb(p.ID, now); code != "" {
+			failure(peer, "server.error", code, message)
+			return
+		}
+		m.publishGame(now, true)
+		return
+	}
+	if m.game.Result() == nil {
+		failure(peer, "server.error", "match_not_ended", "Wait for the match results before returning.")
+		return
+	}
+	if payload.MatchID == "" {
+		failure(peer, "server.error", "invalid_payload", "Returning requires the completed matchId.")
+		return
+	}
+	m.returned[p.ID] = true
+	m.advance(now)
+	m.broadcast(now)
+}
+
+// Enqueue ordered events, a complete snapshot, then the single terminal result.
+func (m *Manager) publishGame(now time.Time, snapshot bool) {
+	if m.game == nil {
+		return
+	}
+	// Only a fixed simulation step resolves results, after its entire damage and
+	// forfeit batch. Commands within one step cannot announce an early winner.
+	snapshot = m.game.Advance(now) || snapshot
+	for _, event := range m.game.TakeEvents() {
+		for _, p := range m.players {
+			if p.peer != nil {
+				p.peer.Send("game.event", event)
+			}
+		}
+	}
+	result := m.game.Result()
+	announce := result != nil && !m.resultAnnounced
+	if snapshot || announce {
+		state := m.game.Snapshot()
+		for _, p := range m.players {
+			if p.peer != nil {
+				p.peer.Send("game.snapshot", state)
+			}
+		}
+	}
+	if announce {
+		m.resultAnnounced = true
+		for _, p := range m.players {
+			if p.peer != nil {
+				p.peer.Send("game.ended", result)
+			}
+		}
+		m.broadcast(now)
+	}
 }
 
 // broadcast sends the latest lobby state and countdown information to all subscribed peers.

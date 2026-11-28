@@ -89,10 +89,21 @@ const client = createSocketClient({
       if (message.payload.playerId === selfId) screen.chat.acknowledge();
     } else if (message.type === "game.started") {
       screen.startGame(message.payload, selfId);
-      latest = { ...latest, status: "started", match: message.payload };
+      latest = {
+        ...latest,
+        status: message.payload.status === "ended" ? "ended" : "started",
+        match: message.payload,
+        result: message.payload.result,
+      };
       screen.update(latest, selfId);
     } else if (message.type === "game.snapshot") {
       screen.gameSnapshot(message.payload);
+    } else if (message.type === "game.event") {
+      screen.gameEvent(message.payload);
+    } else if (message.type === "game.ended") {
+      if (message.payload.matchId !== latest.match?.id) return;
+      latest = { ...latest, status: "ended", result: message.payload };
+      screen.update(latest, selfId);
     } else if (message.type === "server.error") {
       joining = false;
       if (["invalid_chat", "rate_limited"].includes(message.payload.code))

@@ -7,10 +7,19 @@ import "time"
 const Step = 50 * time.Millisecond
 
 type Snapshot struct {
-	MatchID    string   `json:"matchId"`
-	Tick       uint64   `json:"tick"`
-	ServerTime int64    `json:"serverTime"`
-	Players    []Player `json:"players"`
+	MatchID         string   `json:"matchId"`
+	Tick            uint64   `json:"tick"`
+	ServerTime      int64    `json:"serverTime"`
+	Players         []Player `json:"players"`
+	Bombs           []Bomb   `json:"bombs"`
+	Flames          []Flame  `json:"flames"`
+	DestroyedBlocks []Cell   `json:"destroyedBlocks"`
+	MapRevision     uint64   `json:"mapRevision"`
+	ActivePlayers   int      `json:"activePlayers"`
+	Status          string   `json:"status"`
+	Result          *Result  `json:"result,omitempty"`
+	StateSequence   uint64   `json:"stateSequence"`
+	EventSequence   uint64   `json:"eventSequence"`
 }
 
 type Started struct {
@@ -22,22 +31,41 @@ type Started struct {
 }
 
 type Game struct {
-	ID       string
-	MapID    string
-	Arena    Arena
-	players  []*Player
-	started  time.Time
-	lastStep time.Time
-	tick     uint64
+	ID            string
+	MapID         string
+	Arena         Arena
+	players       []*Player
+	started       time.Time
+	lastStep      time.Time
+	tick          uint64
+	Config        Config
+	bombs         []*Bomb
+	flames        []Flame
+	destroyed     []Cell
+	mapRevision   uint64
+	nextEntity    uint64
+	eventSequence uint64
+	events        []Event
+	result        *Result
+	stateSequence uint64
 }
 
 func New(id, theme string, roster []Identity, now time.Time, seed int64) *Game {
+	return NewWithConfig(id, theme, roster, now, seed, DefaultConfig())
+}
+
+func NewWithConfig(id, theme string, roster []Identity, now time.Time, seed int64, config Config) *Game {
 	if err := ValidateRoster(roster); err != nil {
 		panic(err)
 	} // Internal invariant, never built from client payloads.
-	g := &Game{ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now}
+	if config.Fuse < Step || config.FlameDuration < Step || config.Invincibility < Step || config.Capacity < 1 || config.Range < 1 || config.Lives < 1 {
+		panic("invalid combat configuration")
+	}
+	g := &Game{ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}
 	for i, identity := range roster {
-		g.players = append(g.players, spawn(identity, i, now))
+		p := spawn(identity, i, now)
+		p.Lives, p.BombCapacity, p.FlameRange = config.Lives, config.Capacity, config.Range
+		g.players = append(g.players, p)
 	}
 	return g
 }
@@ -45,6 +73,9 @@ func New(id, theme string, roster []Identity, now time.Time, seed int64) *Game {
 // Advance uses fixed steps and caps recovery at 250ms after a server stall.
 // Delayed client packets never determine the timestep or movement distance.
 func (g *Game) Advance(now time.Time) bool {
+	if g.result != nil {
+		return false
+	}
 	if now.Sub(g.lastStep) > 5*Step {
 		g.lastStep = now.Add(-5 * Step)
 	}
@@ -53,13 +84,27 @@ func (g *Game) Advance(now time.Time) bool {
 		g.step()
 		g.lastStep = g.lastStep.Add(Step)
 		g.tick++
+		g.revokePassage()
+		g.resolveExplosions(g.lastStep)
+		g.damagePlayers(g.lastStep)
+		g.ResolveResult(g.lastStep)
+		g.stateSequence++
 		changed = true
+		if g.result != nil {
+			break
+		}
 	}
 	return changed
 }
 
 func (g *Game) Snapshot() Snapshot {
-	result := Snapshot{MatchID: g.ID, Tick: g.tick, ServerTime: g.lastStep.UnixMilli(), Players: make([]Player, 0, len(g.players))}
+	result := Snapshot{MatchID: g.ID, Tick: g.tick, ServerTime: g.lastStep.UnixMilli(), Players: make([]Player, 0, len(g.players)), Bombs: []Bomb{}, Flames: append([]Flame{}, g.flames...), DestroyedBlocks: append([]Cell{}, g.destroyed...), MapRevision: g.mapRevision, ActivePlayers: g.activeCount(), Status: "playing", Result: g.result, StateSequence: g.stateSequence, EventSequence: g.eventSequence}
+	if g.result != nil {
+		result.Status = "ended"
+	}
+	for _, bomb := range g.bombs {
+		result.Bombs = append(result.Bombs, *bomb)
+	}
 	for _, p := range g.players {
 		result.Players = append(result.Players, *p)
 	}

@@ -104,3 +104,21 @@ test("snapshots interpolate by server time and never extrapolate through walls",
   timeline.reset(snapshot(50, 5000, 7.5), 200);
   assert.equal(timeline.sample(200)[0].x, 7.5);
 });
+
+test("Space places one bomb per deliberate press and ignores chat/repeats/cleanup", () => {
+  const target=new EventTarget(),page=new EventTarget();let bombs=0;
+  const controller=createKeyboardController(()=>{}, {target,page,onBomb:()=>bombs++});
+  function key(type,extras={}) {const event=new Event(type,{cancelable:true});for(const [name,value] of Object.entries({key:" ",...extras}))Object.defineProperty(event,name,{value});target.dispatchEvent(event);return event;}
+  assert.equal(key("keydown").defaultPrevented,true);key("keydown",{repeat:true});key("keydown");assert.equal(bombs,1);
+  key("keyup");key("keydown");assert.equal(bombs,2);key("keyup");
+  assert.equal(key("keydown",{target:{tagName:"INPUT"}}).defaultPrevented,false);assert.equal(bombs,2);
+  controller.destroy();key("keydown");assert.equal(bombs,2);
+});
+
+test("same-tick combat snapshots use monotonic state sequences", () => {
+  const timeline=createTimeline();
+  timeline.reset({...snapshot(4,1000,1.5),stateSequence:10},0);
+  assert.equal(timeline.push({...snapshot(4,1000,1.5),stateSequence:11},10),true);
+  assert.equal(timeline.push({...snapshot(4,1000,999),stateSequence:10},20),false);
+  assert.equal(timeline.sample(500)[0].x,1.5);
+});

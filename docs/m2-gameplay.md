@@ -1,5 +1,7 @@
 # M2 — Game map and player movement
 
+This is the M2 baseline. [M3 combat](m3-combat.md) extends the simulation with bombs, mutable blocks, lives, elimination, results, and coordinated return; its protocol additions supersede M2-only restrictions below. Movement, map generation, and ownership remain in use.
+
 M2 replaces the M1 match placeholder with a shared DOM arena, server-authoritative movement, and live snapshots. Registration, profile/skin validation, lobby chat, theme selection, matchmaking, session tokens, same-origin WebSockets, and ping/pong remain available. There are no bombs, explosions, damage, block destruction, power-ups, results, or winner detection.
 
 ## Ownership and lifecycle

@@ -1,0 +1,119 @@
+import { element } from "../../framework/index.js";
+
+// Stable entity IDs reconcile effects without rebuilding the arena.
+export function combatRenderer(arena) {
+  const bombs = element("div").class("bomb-layer").attr("aria-hidden", true);
+  const flames = element("div").class("flame-layer").attr("aria-hidden", true);
+  const effects = element("div")
+    .class("combat-effects")
+    .attr("aria-hidden", true);
+  arena.children(bombs, flames, effects);
+  let matchId;
+  let tiles = [];
+  let types = [];
+  let lastEvent = 0;
+  const bombNodes = new Map();
+  const flameNodes = new Map();
+  const tileStyle = (cell) =>
+    `left:calc(${cell.x} * var(--tile));top:calc(${cell.y} * var(--tile))`;
+
+  function destroy(cell, animate) {
+    const index = cell.y * 15 + cell.x;
+    if (!tiles[index] || types[index] !== "block") return;
+    types[index] = "empty";
+    tiles[index].attr("class", "arena-tile tile-empty");
+    if (
+      animate &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      const debris = element("div")
+        .class("block-debris")
+        .attr("style", tileStyle(cell));
+      debris.on("animationend", () => debris.remove());
+      effects.child(debris);
+    }
+  }
+
+  function addBomb(bomb, time) {
+    if (bombNodes.has(bomb.id)) return;
+    const node = element("div")
+      .class("combat-bomb")
+      .attr("data-bomb-id", bomb.id)
+      .attr(
+        "style",
+        `${tileStyle(bomb)};--fuse:${Math.max(50, bomb.explodeAt - time)}ms`,
+      )
+      .children(
+        element("span").class("bomb-body"),
+        element("span").class("bomb-spark"),
+      );
+    bombs.child(node);
+    bombNodes.set(bomb.id, node);
+  }
+
+  function addFlame(flame) {
+    if (flameNodes.has(flame.id)) return;
+    const group = element("div")
+      .class("flame-group")
+      .attr("data-flame-id", flame.id);
+    for (const cell of flame.tiles) {
+      group.child(
+        element("div").class("combat-flame").attr("style", tileStyle(cell)),
+      );
+    }
+    flames.child(group);
+    flameNodes.set(flame.id, group);
+  }
+
+  function prune(nodes, current) {
+    const ids = new Set(current.map((entity) => entity.id));
+    for (const [id, node] of nodes) {
+      if (!ids.has(id)) {
+        node.remove();
+        nodes.delete(id);
+      }
+    }
+  }
+
+  function clear() {
+    bombs.clear();
+    flames.clear();
+    effects.clear();
+    bombNodes.clear();
+    flameNodes.clear();
+  }
+
+  return {
+    clear,
+    start(id, nodes, kinds, sequence) {
+      clear();
+      matchId = id;
+      tiles = nodes;
+      types = [...kinds];
+      lastEvent = sequence ?? 0;
+      for (let i = 0; i < tiles.length; i++) {
+        tiles[i].attr("class", `arena-tile tile-${types[i]}`);
+      }
+    },
+    snapshot(data) {
+      if (data.matchId !== matchId) return;
+      for (const cell of data.destroyedBlocks ?? []) destroy(cell, true);
+      for (const bomb of data.bombs ?? []) addBomb(bomb, data.serverTime);
+      for (const flame of data.flames ?? []) addFlame(flame);
+      prune(bombNodes, data.bombs ?? []);
+      prune(flameNodes, data.flames ?? []);
+      lastEvent = Math.max(lastEvent, data.eventSequence ?? 0);
+    },
+    event(event) {
+      if (event.matchId !== matchId || event.sequence <= lastEvent) return;
+      lastEvent = event.sequence;
+      if (event.event === "bomb.placed") addBomb(event.data, event.serverTime);
+      if (event.event === "bomb.exploded") {
+        bombNodes.get(event.data.bombId)?.remove();
+        bombNodes.delete(event.data.bombId);
+        addFlame(event.data);
+      }
+      if (event.event === "block.destroyed") destroy(event.data, true);
+    },
+  };
+}

@@ -1,0 +1,218 @@
+.bomb-layer,
+.flame-layer,
+.combat-effects {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bomb-layer {
+  z-index: 1;
+}
+
+.arena-actors {
+  z-index: 2;
+}
+
+.flame-layer,
+.combat-effects {
+  z-index: 3;
+}
+
+.combat-bomb,
+.combat-flame,
+.block-debris {
+  position: absolute;
+  width: var(--tile);
+  height: var(--tile);
+}
+
+.bomb-body {
+  position: absolute;
+  inset: 20% 15% 10%;
+  background: #171b2a;
+  border: 3px solid #070911;
+  border-radius: 35%;
+  box-shadow: inset 4px 3px #596178, inset -3px -3px #070911;
+  animation: bomb-tick var(--fuse, 2s) steps(4, end) infinite;
+}
+
+.bomb-spark {
+  position: absolute;
+  left: 50%;
+  top: 8%;
+  width: 18%;
+  height: 18%;
+  background: #ffed7d;
+  box-shadow: 2px -2px #ff8949;
+  animation: spark .15s steps(2, end) infinite;
+}
+
+.combat-flame {
+  background: #ffb12c;
+  border: 3px solid #ff6238;
+  box-shadow: inset 0 0 0 4px #ffe778;
+  animation: flame .15s steps(2, end) infinite;
+}
+
+.block-debris {
+  background: var(--block);
+  border: 3px solid var(--block-line);
+  animation: debris .35s steps(5, end) forwards;
+}
+
+.game-actor[data-invincible="true"] .character {
+  animation: damage-flash .2s steps(2, end) infinite;
+}
+
+.game-actor[data-eliminated="true"] .character {
+  animation: eliminate .35s steps(5, end) forwards;
+}
+
+.game-actor[data-eliminated="true"] .actor-name {
+  display: none;
+}
+
+.game-layout[data-online="false"] * {
+  animation-play-state: paused !important;
+}
+
+.life-count {
+  color: #ffce63;
+  white-space: nowrap;
+}
+
+.spectator-notice {
+  color: #ffce63;
+  margin: 0;
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.game-stage:has(.spectator-notice:not([hidden])) {
+  --tile: min(44px, calc((100vw - 420px)/15), calc((100svh - 270px)/13));
+}
+
+.results-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 1.25rem;
+  width: min(100%, 1150px);
+  margin: 1rem auto;
+}
+
+.results-panel {
+  text-align: center;
+}
+
+.results-panel h1 {
+  margin: 1rem 0;
+  color: #ffce63;
+}
+
+.result-winner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+
+.standings-scroll {
+  overflow-x: auto;
+  margin: 1.5rem 0;
+}
+
+.standings {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: .875rem;
+  text-align: left;
+}
+
+.standings th,
+.standings td {
+  padding: .75rem .5rem;
+  border-bottom: 1px solid #475171;
+  overflow-wrap: anywhere;
+}
+
+.standings tr[data-self="true"] {
+  background: #263747;
+}
+
+@keyframes bomb-tick {
+
+  0%,
+  80% {
+    transform: scale(.9);
+  }
+
+  90%,
+  100% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes spark {
+  to {
+    background: #ff8949;
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes flame {
+  to {
+    background: #ffed9a;
+    border-color: #ff9b24;
+  }
+}
+
+@keyframes debris {
+  to {
+    transform: scale(1.3) rotate(20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes damage-flash {
+  to {
+    opacity: .35;
+  }
+}
+
+@keyframes eliminate {
+  to {
+    transform: scale(.2) translateY(-20px);
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media(max-width:850px) {
+  .results-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-stage:has(.spectator-notice:not([hidden])) {
+    --tile: min(40px, calc((100vw - 30px)/15), calc((100svh - 430px)/13));
+  }
+
+  .game-hud .life-count {
+    font-size: .875rem;
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+  .combat-bomb *,
+  .combat-flame,
+  .block-debris,
+  .game-actor .character {
+    animation: none !important;
+  }
+
+  .game-actor[data-eliminated="true"] .character {
+    visibility: hidden;
+  }
+}

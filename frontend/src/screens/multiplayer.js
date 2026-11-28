@@ -3,6 +3,7 @@ import { character } from "../components/characters.js";
 import { profileForm } from "../components/profile.js";
 import { chatPanel } from "../components/chat.js";
 import { gameScreen } from "./game.js";
+import { resultsScreen } from "./results.js";
 
 export function multiplayerScreen({
   status,
@@ -88,6 +89,7 @@ export function multiplayerScreen({
     .attr("hidden", true)
     .children(playerPanel, mapPanel, chat.root);
   const game = gameScreen({ send, onLeave });
+  const results = resultsScreen(send);
   const root = element("main")
     .class("multiplayer")
     .children(
@@ -117,8 +119,9 @@ export function multiplayerScreen({
       registration,
       lobby,
       game.root,
+      results.root,
       element("footer").children(
-        element("span").text("MULTIPLAYER ARENA · M2"),
+        element("span").text("BOMB COMBAT · M3"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),
       ),
     );
@@ -127,7 +130,7 @@ export function multiplayerScreen({
   let online = false;
   let offset = 0;
   let signatures = {};
-  let chatInGame = false;
+  let chatLocation = "lobby";
   function refreshTime() {
     if (!latest) return;
     const now = Date.now() + offset;
@@ -155,19 +158,32 @@ export function multiplayerScreen({
     if (!latest) return;
     const self = latest.players.find((p) => p.id === currentId);
     const started = !!self && latest.status === "started";
+    const ended = !!self && latest.status === "ended";
     registration.attr("hidden", !!self);
-    lobby.attr("hidden", !self || started);
+    lobby.attr("hidden", !self || started || ended);
     root.attr("data-playing", started);
     game.setActive(started, online);
-    if (started !== chatInGame) {
-      (started ? game.sidebar : lobby).child(chat.root);
-      chatInGame = started;
+    results.root.attr("hidden", !ended);
+    if (ended)
+      results.update(
+        latest.result,
+        currentId,
+        latest.returnedPlayerIds ?? [],
+        latest.playerCount,
+        online,
+      );
+    const destination = started ? "game" : ended ? "results" : "lobby";
+    if (destination !== chatLocation) {
+      (started ? game.sidebar : ended ? results.sidebar : lobby).child(
+        chat.root,
+      );
+      chatLocation = destination;
     }
     if (!currentId) game.reset();
     count.text(`${latest.playerCount} / 4 PLAYERS`);
     joinNotice.text(
-      latest.status === "started"
-        ? "Match in progress. Registration opens when all players leave."
+      latest.match
+        ? "Match in progress. Registration opens after the results are resolved."
         : latest.playerCount >= 4
           ? "Lobby full. Disconnected players keep their reserved slots for 30 seconds."
           : "Six original characters. Each skin can belong to one player at a time.",
@@ -175,12 +191,9 @@ export function multiplayerScreen({
     join.update(
       latest.players,
       "",
-      !online ||
-        latest.status === "started" ||
-        latest.playerCount >= 4 ||
-        !!currentId,
+      !online || !!latest.match || latest.playerCount >= 4 || !!currentId,
     );
-    edit.update(latest.players, currentId, !online || started);
+    edit.update(latest.players, currentId, !online || started || ended);
     chat.lock(!online || !self);
     const profileKey = self
       ? JSON.stringify([self.id, self.nickname, self.skinId])
@@ -225,7 +238,10 @@ export function multiplayerScreen({
     for (const { mapId, button } of maps)
       button
         .attr("aria-pressed", mapId === latest.mapId)
-        .attr("disabled", !online || latest.leaderId !== currentId || started);
+        .attr(
+          "disabled",
+          !online || latest.leaderId !== currentId || started || ended,
+        );
     mapHint.text(
       latest.leaderId === currentId
         ? "You lead. Choose the arena theme."
@@ -241,6 +257,9 @@ export function multiplayerScreen({
     },
     gameSnapshot(data) {
       game.snapshot(data);
+    },
+    gameEvent(data) {
+      game.event(data);
     },
     update(value, id) {
       latest = value;

@@ -11,12 +11,20 @@ type Identity struct {
 
 type Player struct {
 	Identity
-	X                       float64 `json:"x"`
-	Y                       float64 `json:"y"`
-	Direction               string  `json:"direction"`
-	Moving                  bool    `json:"moving"`
-	Sequence                uint64  `json:"sequence"`
-	PermanentlyDisconnected bool    `json:"permanentlyDisconnected"`
+	X                       float64    `json:"x"`
+	Y                       float64    `json:"y"`
+	Direction               string     `json:"direction"`
+	Moving                  bool       `json:"moving"`
+	Sequence                uint64     `json:"sequence"`
+	PermanentlyDisconnected bool       `json:"permanentlyDisconnected"`
+	Lives                   int        `json:"lives"`
+	Eliminated              bool       `json:"eliminated"`
+	InvincibleUntil         int64      `json:"invincibleUntil"`
+	BombCapacity            int        `json:"bombCapacity"`
+	FlameRange              int        `json:"flameRange"`
+	Stats                   Statistics `json:"stats"`
+	eliminatedAt            int64
+	lastBombRequest         time.Time
 	inputMoving             bool
 	credits                 float64
 	creditTime              time.Time
@@ -30,6 +38,7 @@ func spawn(identity Identity, index int, now time.Time) *Player {
 // SetConnection stops motion on disconnect/takeover and resets connection-local sequences.
 func (g *Game) SetConnection(id string, connected, permanent bool) {
 	if p := g.find(id); p != nil {
+		g.stateSequence++
 		p.Connected, p.PermanentlyDisconnected = connected, permanent
 		p.Moving, p.inputMoving = false, false
 		if connected {

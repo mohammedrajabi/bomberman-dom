@@ -18,6 +18,10 @@ func (a Arena) fits(x, y float64) bool {
 
 // sweep clamps the moving axis to the nearest obstacle face, without tunnelling.
 func (a Arena) sweep(start, other, delta float64, horizontal bool) float64 {
+	return sweep(start, other, delta, horizontal, a.Solid)
+}
+
+func sweep(start, other, delta float64, horizontal bool, solid func(int, int) bool) float64 {
 	target := start + delta
 	lo := int(math.Floor(min(start, target) - HalfSize + epsilon))
 	hi := int(math.Floor(max(start, target) + HalfSize - epsilon))
@@ -29,8 +33,13 @@ func (a Arena) sweep(start, other, delta float64, horizontal bool) float64 {
 			if !horizontal {
 				x, y = cross, cell
 			}
-			if !a.Solid(x, y) {
+			if !solid(x, y) {
 				continue
+			}
+			// A non-owner already overlapping a newly placed bomb stays put;
+			// collision resolution must never push/teleport them to another tile.
+			if start+HalfSize > float64(cell)+epsilon && start-HalfSize < float64(cell+1)-epsilon {
+				return start
 			}
 			if delta > 0 {
 				target = min(target, float64(cell)-HalfSize)
