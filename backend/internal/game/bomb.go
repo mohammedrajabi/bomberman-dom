@@ -30,7 +30,7 @@ type Bomb struct {
 	Cell
 	ExplodeAt    int64 `json:"explodeAt"`
 	Range        int   `json:"range"`
-	ownerPassage bool
+	OwnerPassage bool  `json:"ownerPassage"`
 }
 
 func (g *Game) entityID(kind string) string {
@@ -69,7 +69,7 @@ func (g *Game) PlaceBomb(id string, now time.Time) (string, string) {
 	if count >= p.BombCapacity {
 		return "bomb_capacity", "Your active bomb capacity is reached."
 	}
-	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange, ownerPassage: true}
+	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange, OwnerPassage: true}
 	g.bombs = append(g.bombs, bomb)
 	g.stateSequence++
 	p.Stats.BombsPlaced++
@@ -85,7 +85,7 @@ func intersects(p *Player, cell Cell) bool {
 func (g *Game) revokePassage() {
 	for _, bomb := range g.bombs {
 		if p := g.find(bomb.OwnerID); p == nil || p.Eliminated || !intersects(p, bomb.Cell) {
-			bomb.ownerPassage = false
+			bomb.OwnerPassage = false
 		}
 	}
 }
@@ -95,7 +95,7 @@ func (g *Game) solidFor(p *Player, x, y int) bool {
 		return true
 	}
 	for _, bomb := range g.bombs {
-		if bomb.X == x && bomb.Y == y && !(bomb.OwnerID == p.ID && bomb.ownerPassage) {
+		if bomb.X == x && bomb.Y == y && !(bomb.OwnerID == p.ID && bomb.OwnerPassage) {
 			return true
 		}
 	}

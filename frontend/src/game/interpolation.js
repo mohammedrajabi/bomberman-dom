@@ -1,53 +1,62 @@
-// All players, including the local one, use authoritative snapshots with a
-// short interpolation delay. No client prediction or extrapolation is applied.
-// to provide smooth movement between network updates.
+// Remote poses have a delayed monotonic clock; equal-time combat stays ordered.
 export function createTimeline(delay = 80) {
-  let frames = [];
-  let offset;
-  let matchId;
-
+  let frames, matchId, order, offset, offsets, lastArrival, lastNow, playback;
+  let stats;
   function reset(snapshot, receivedAt) {
-    frames = [];
-    offset = undefined;
+    frames = []; offsets = []; order = -1; offset = undefined;
+    lastArrival = lastNow = playback = undefined;
+    stats = { snapshots: 0, maxGapMs: 0, underruns: 0, underrunMs: 0 };
     matchId = snapshot.matchId;
     push(snapshot, receivedAt);
   }
   function push(snapshot, receivedAt) {
-    if (
-      snapshot.matchId !== matchId ||
-      (frames.length &&
-        (snapshot.stateSequence ?? snapshot.tick) <=
-          (frames.at(-1).stateSequence ?? frames.at(-1).tick))
-    )
-      return false;
-    const measured = snapshot.serverTime - receivedAt;
-    offset =
-      offset === undefined ? measured : offset + (measured - offset) * 0.1;
+    const sequence = snapshot.stateSequence ?? snapshot.tick;
+    if (!frames || snapshot.matchId !== matchId || sequence <= order ||
+        (frames.length && snapshot.serverTime < frames.at(-1).serverTime)) return false;
+    order = sequence;
+    stats.snapshots++;
+    if (frames.length && snapshot.serverTime === frames.at(-1).serverTime) {
+      frames[frames.length - 1] = snapshot;
+      return true;
+    }
+    if (lastArrival !== undefined) stats.maxGapMs = Math.max(stats.maxGapMs, receivedAt - lastArrival);
+    lastArrival = receivedAt;
+    offsets.push(snapshot.serverTime - receivedAt);
+    if (offsets.length > 20) offsets.shift();
+    offset ??= offsets[0];
     frames.push(snapshot);
     if (frames.length > 20) frames.shift();
     return true;
   }
   function sample(now) {
-    if (!frames.length) return [];
-    const time = now + offset - delay;
-    let a = frames[0],
-      b = a;
+    if (!frames?.length) return [];
+    const elapsed = lastNow === undefined ? 0 : Math.max(0, now - lastNow);
+    // Fastest recent arrival resists queueing bias. Slew at <=20ms/s.
+    const target = Math.max(...offsets);
+    const limit = Math.min(elapsed, 50) * .02;
+    offset += Math.max(-limit, Math.min(limit, target - offset));
+    const wanted = now + offset - delay;
+    const latest = frames.at(-1).serverTime;
+    const time = Math.max(playback ?? frames[0].serverTime, Math.min(wanted, latest));
+    if (wanted > latest) {
+      if (!stats.starved) stats.underruns++;
+      stats.underrunMs += elapsed;
+      stats.starved = true;
+    } else stats.starved = false;
+    playback = time; lastNow = now;
+    let a = frames[0], b = a;
     for (const frame of frames) {
       b = frame;
       if (frame.serverTime >= time) break;
       a = frame;
     }
     const span = b.serverTime - a.serverTime;
-    const t =
-      span > 0 ? Math.max(0, Math.min(1, (time - a.serverTime) / span)) : 1;
-    return b.players.map((player) => {
-      const previous = a.players.find((p) => p.id === player.id) ?? player;
-      return {
-        ...player,
-        x: previous.x + (player.x - previous.x) * t,
-        y: previous.y + (player.y - previous.y) * t,
-      };
+    const t = span > 0 ? Math.max(0, Math.min(1, (time - a.serverTime) / span)) : 1;
+    return b.players.map(player => {
+      const previous = a.players.find(p => p.id === player.id) ?? player;
+      return { ...player, x: previous.x + (player.x - previous.x) * t,
+        y: previous.y + (player.y - previous.y) * t };
     });
   }
-  return { reset, push, sample };
+  return { reset, push, sample, diagnostics: () => ({ ...stats, playbackTime: playback, buffered: frames?.length ?? 0 }) };
 }

@@ -2,6 +2,7 @@ import { element } from "../../framework/index.js";
 import { character } from "../components/characters.js";
 import { createKeyboardController } from "../game/keyboard.js";
 import { createTimeline } from "../game/interpolation.js";
+import { createPredictor } from "../game/prediction.js";
 import { combatRenderer } from "../game/combat.js";
 
 export function gameScreen({ send, onLeave }) {
@@ -51,6 +52,7 @@ export function gameScreen({ send, onLeave }) {
       sidebar,
     );
   const timeline = createTimeline();
+  const prediction = createPredictor();
   let matchId;
   let selfId;
   let online = false;
@@ -70,7 +72,9 @@ export function gameScreen({ send, onLeave }) {
   let spectatorText;
 
   function render(now) {
-    for (const player of timeline.sample(now)) {
+    const local = prediction.sample(now);
+    for (const remote of timeline.sample(now)) {
+      const player = remote.id === selfId && local ? local : remote;
       const row = rows.get(player.id);
       if (!row) continue;
       const transform = `translate3d(calc(${player.x.toFixed(4)} * var(--tile)), calc(${player.y.toFixed(4)} * var(--tile)), 0) translate(-50%, -50%)`;
@@ -112,6 +116,8 @@ export function gameScreen({ send, onLeave }) {
           p95: Number(
             (ordered[Math.floor(ordered.length * 0.95)] ?? 0).toFixed(1),
           ),
+          network: timeline.diagnostics(),
+          prediction: prediction.diagnostics(),
         }),
       );
       intervals = [];
@@ -135,7 +141,10 @@ export function gameScreen({ send, onLeave }) {
     }
     if (active && !keyboard) {
       keyboard = createKeyboardController(
-        (input) => online && send("game.input", { ...input, matchId }),
+        (input) => {
+          if (online && send("game.input", { ...input, matchId }) !== false)
+            prediction.input(input, performance.now());
+        },
         { onBomb: () => online && send("game.bomb", { matchId }) },
       );
     } else if (!active && keyboard) {
@@ -223,6 +232,7 @@ export function gameScreen({ send, onLeave }) {
         }
       }
       timeline.reset(data, performance.now());
+      prediction.reset(data, selfId, performance.now());
       lastState = data.stateSequence ?? data.tick;
       combat.start(data.id, tileNodes, data.arena.tiles, data.eventSequence);
       ready = true;
@@ -233,15 +243,23 @@ export function gameScreen({ send, onLeave }) {
       if (!ready || data.matchId !== matchId || order <= lastState) return;
       lastState = order;
       timeline.push(data, performance.now());
+      prediction.accept(data, performance.now());
       applyCombat(data);
     },
     event(data) {
       if (ready) combat.event(data);
     },
+    inputRejected() {
+      prediction.rejected();
+      keyboard?.stop();
+    },
     setActive(value, connected) {
       visible = value;
       online = connected;
-      if (!connected) ready = false; // Resume must deliver a fresh authoritative state first.
+      if (!connected) {
+        ready = false; // Resume must deliver a fresh authoritative state first.
+        prediction.clear();
+      }
       root.attr("hidden", !visible);
       root.attr("data-online", connected);
       if (!visible) combat.clear();
@@ -252,6 +270,7 @@ export function gameScreen({ send, onLeave }) {
       ready = false;
       reconcile();
       matchId = undefined;
+      prediction.clear();
       root.attr("hidden", true);
     },
   };

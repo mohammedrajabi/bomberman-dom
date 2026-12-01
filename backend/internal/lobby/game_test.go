@@ -60,6 +60,32 @@ func TestGameStartSnapshotAndAuthenticatedInput(t *testing.T) {
 	}
 }
 
+func TestInputReceiptAndSimulationAcknowledgementsStayDistinct(t *testing.T) {
+	m, peers, started := activeLobby(t)
+	command(m, peers[0], "game.input", map[string]any{"sequence": 1, "direction": "right", "moving": true, "speed": 999, "dt": 999}, started.Add(10*time.Millisecond))
+	// A combat command forces a full snapshot before the next movement tick.
+	command(m, peers[0], "game.bomb", map[string]any{}, started.Add(15*time.Millisecond))
+	var state game.Snapshot
+	if err := json.Unmarshal(peers[0].last(t, "game.snapshot"), &state); err != nil {
+		t.Fatal(err)
+	}
+	p := state.Players[0]
+	if p.Sequence != 1 || p.ProcessedSequence != 0 || p.X != 1.5 || p.Speed != game.Speed {
+		t.Fatalf("receipt was simulated or client speed trusted: %+v", p)
+	}
+	if len(state.Bombs) != 1 || !state.Bombs[0].OwnerPassage {
+		t.Fatal("prediction passage state missing")
+	}
+	m.Tick(started.Add(game.Step))
+	if err := json.Unmarshal(peers[0].last(t, "game.snapshot"), &state); err != nil {
+		t.Fatal(err)
+	}
+	p = state.Players[0]
+	if p.ProcessedSequence != 1 || math.Abs(p.X-1.62) > 1e-7 || p.InputReceivedAt != started.Add(10*time.Millisecond).UnixMilli() {
+		t.Fatalf("bad processed acknowledgement: %+v", p)
+	}
+}
+
 func TestGameInputPayloadValidation(t *testing.T) {
 	m := New()
 	p := join(m, 0, epoch)

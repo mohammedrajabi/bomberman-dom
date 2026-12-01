@@ -70,11 +70,11 @@ func TestBombOwnerExitAndReentryCollision(t *testing.T) {
 	place(t, g, "0", epoch)
 	input(t, g, 1, "right", true)
 	ticks(g, 1)
-	if !g.bombs[0].ownerPassage || !intersects(p, g.bombs[0].Cell) {
+	if !g.bombs[0].OwnerPassage || !intersects(p, g.bombs[0].Cell) {
 		t.Fatal("owner passage revoked before full exit")
 	}
 	ticks(g, 5)
-	if g.bombs[0].ownerPassage || intersects(p, g.bombs[0].Cell) {
+	if g.bombs[0].OwnerPassage || intersects(p, g.bombs[0].Cell) {
 		t.Fatal("owner passage not revoked on full exit")
 	}
 	input(t, g, 2, "left", true)

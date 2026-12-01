@@ -64,6 +64,7 @@ func (g *Game) ResolveResult(now time.Time) {
 		}
 		result.Standings = append(result.Standings, Standing{Identity: p.Identity, Rank: rank, Lives: p.Lives, Eliminated: p.Eliminated, Stats: p.Stats})
 		p.Moving, p.inputMoving = false, false
+		p.Held, p.pending = false, nil
 	}
 	sort.SliceStable(result.Standings, func(i, j int) bool { return result.Standings[i].Rank < result.Standings[j].Rank })
 	g.result = result

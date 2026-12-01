@@ -1,0 +1,10 @@
+[
+  {"name":"straight","x":3.5,"y":3.5,"speed":3,"steps":[["right",200]],"want":[4.1,3.5]},
+  {"name":"wall","x":3.5,"y":3.5,"speed":3,"solids":[[4,3]],"steps":[["right",1000]],"want":[3.7,3.5]},
+  {"name":"boundary","x":1.5,"y":3.5,"speed":3,"steps":[["left",1000]],"want":[1.3,3.5]},
+  {"name":"buffered turn","x":3.25,"y":3.5,"speed":3,"travel":"right","steps":[["up",100]],"want":[3.5,3.45]},
+  {"name":"budgeted alignment","x":3.62,"y":3.5,"speed":3,"steps":[["up",50]],"want":[3.5,3.47]},
+  {"name":"effective speed","x":3.5,"y":3.5,"speed":6,"steps":[["right",100]],"want":[4.1,3.5]},
+  {"name":"owner exit and reentry","x":3.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"0","ownerPassage":true},"steps":[["right",1000],["left",1000]],"want":[4.3,3.5]},
+  {"name":"nonowner bomb","x":5.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other","ownerPassage":true},"steps":[["left",1000]],"want":[4.3,3.5]}
+]

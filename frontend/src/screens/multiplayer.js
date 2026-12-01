@@ -261,6 +261,9 @@ export function multiplayerScreen({
     gameEvent(data) {
       game.event(data);
     },
+    gameInputRejected() {
+      game.inputRejected();
+    },
     update(value, id) {
       latest = value;
       currentId = id;

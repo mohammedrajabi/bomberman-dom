@@ -30,7 +30,7 @@ The generator guarantees local escape paths, not a fully open route between corn
 
 ## Movement, collisions, and fixed simulation
 
-Each connected game player has one current direction and a held/released flag. Go advances at fixed 50 ms steps (20 Hz), with speed fixed at 3 tiles/second: at most 0.15 tile of travel per step. Server tick count and sample timestamps accompany every snapshot. Browser FPS and input packet frequency cannot increase movement speed.
+Go still advances at fixed 50 ms steps (20 Hz), with base speed unchanged at 3 tiles/second. Receipt-timed input edges split each step into server-measured intervals, preserving short taps. Movement slices are at most 10 ms; combat and snapshot simulation remain 20 Hz. Effective speed accompanies every player snapshot. Neither browser FPS, client timestamps nor packet count can increase authoritative speed.
 
 The collision box is 0.6 × 0.6 tile, centered on the player's coordinates. Swept axis-aligned collision clamps movement to obstacle faces; walls, blocks, and positions outside the map are solid. Held movement stops naturally at an obstacle and resumes when a new valid direction permits motion. There is no diagonal input. Small corridor-center adjustments of at most 0.15 tile consume the same movement budget, so rapid turning cannot add diagonal speed. Players do not collide with one another in M2.
 
@@ -51,7 +51,7 @@ Client → server:
 }
 ```
 
-Valid directions are `up`, `down`, `left`, and `right`, including for `moving: false`. `sequence`, `direction`, and a boolean `moving` are required. Releasing the final held movement key sends `moving: false`; the last valid direction is retained. No input acknowledgement message is necessary: snapshots include the last accepted `sequence` per player.
+Valid directions are `up`, `down`, `left`, and `right`, including for `moving: false`. `sequence`, `direction`, and a boolean `moving` are required. Releasing the final held movement key sends `moving: false`; the last valid direction is retained. Snapshots distinguish accepted `sequence` from simulated `processedSequence`. See [movement timing and validation](movement-responsiveness.md) for the additional prediction fields and acknowledgement contract.
 
 Server → client, initial game or session resume:
 
@@ -80,6 +80,10 @@ PlayerState = {
   direction,
   moving,                   // Actual movement in the last step, false at obstacles
   sequence,                 // Last accepted input on this connection
+  processedSequence,        // Last input edge applied at/before this sample
+  inputReceivedAt,          // Server application time of that edge
+  inputDirection, inputMoving, // Simulated intent, distinct from accepted intent
+  travelDirection, speed,   // Buffered-turn state and effective tiles/second
   permanentlyDisconnected
 }
 ```
@@ -92,11 +96,11 @@ Errors retain `{code, message}` in `server.error`. Movement adds `invalid_input`
 
 `screens/game.js` builds static tiles once per match using the unchanged Mini-Framework's `element` builders. Actor elements, nicknames, HUD, connection indicators, attributes, transforms, and events also use its public API. The original skins and shared chat panel are reused; chat moves between lobby and game without losing its handlers/history.
 
-`game/interpolation.js` buffers up to 20 ordered snapshots, rejecting wrong-match and non-increasing ticks. A `requestAnimationFrame` loop renders approximately 100 ms behind the estimated server clock and interpolates positions between server samples. All players, including the local one, use the same authoritative approach. There is no prediction or extrapolation; delayed data freezes at the latest known position rather than moving through obstacles. This trades some input latency for a simple, consistent model.
+`game/interpolation.js` buffers up to 20 distinct simulation times, rejecting wrong-match and stale state sequences. Remote players render with an 80 ms buffer, a monotonic playback clock and bounded clock corrections. Equal-time combat updates do not affect clock estimation. Remote buffer underruns freeze safely. `game/prediction.js` predicts only the local player, replays bounded input durations and reconciles against processed acknowledgements. `game/movement.js` mirrors Go collision and buffered-turn rules using shared fixtures. The server remains authoritative.
 
 The map is never rebuilt by the animation loop. Actors update CSS transforms only when coordinates change; direction/connection/HUD text only updates when those values change. Arena size derives from viewport width/height, with chat at the side on desktop and below on narrow layouts. The map remains fully visible without page scrolling at the verified 1280×720 desktop and 527×722 narrow test sizes. Very short windows may need more space for readable controls/chat; touch controls are not included.
 
-`game/keyboard.js` sends input changes, not per-frame packets. WASD/arrows work continuously, the last pressed key wins, and releasing it restores any still-held direction. Browser key repeats are ignored. Input is not captured from text fields/contenteditable elements. Focus into chat, window blur, hidden pages, disconnect, and leaving the screen clear held keys. Listeners and the animation callback are removed/cancelled when inactive. Space is reserved and performs no gameplay action.
+`game/keyboard.js` sends input changes, not per-frame packets. WASD/arrows work continuously, the last pressed key wins, and releasing it restores any still-held direction. Browser key repeats are ignored. Input is not captured from text fields/contenteditable elements. Focus into chat, window blur, hidden pages, disconnect, and leaving the screen clear held keys. Listeners and the animation callback are removed/cancelled when inactive. Space places a bomb in M3, once per deliberate press.
 
 ## Run and verify
 

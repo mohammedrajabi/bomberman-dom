@@ -50,6 +50,7 @@ func (g *Game) eliminate(p *Player, reason string, now time.Time) {
 		return
 	}
 	p.Eliminated, p.Lives, p.Moving, p.inputMoving = true, 0, false, false
+	p.Held, p.pending, p.TravelDirection = false, nil, ""
 	p.eliminatedAt = now.UnixMilli()
 	g.emit("player.eliminated", struct {
 		PlayerID string `json:"playerId"`

@@ -81,7 +81,7 @@ func (g *Game) Advance(now time.Time) bool {
 	}
 	changed := false
 	for !now.Before(g.lastStep.Add(Step)) {
-		g.step()
+		g.step(g.lastStep, g.lastStep.Add(Step))
 		g.lastStep = g.lastStep.Add(Step)
 		g.tick++
 		g.revokePassage()

@@ -94,14 +94,14 @@ stats = {bombsPlaced, blocksDestroyed, eliminations}
 stateSequence, eventSequence,
 status: "playing" | "ended",
 activePlayers,
-bombs: [{id, ownerId, x, y, explodeAt, range}, ...],
+bombs: [{id, ownerId, x, y, explodeAt, range, ownerPassage}, ...],
 flames: [{id, bombId, ownerId, tiles: [{x,y},...], expiresAt}, ...],
 mapRevision,
 destroyedBlocks: [{x,y}, ...],
 result?                         // Same immutable result as game.ended
 ```
 
-Player snapshots add `lives`, `eliminated`, `invincibleUntil`, `bombCapacity`, `flameRange`, and `stats`. Private passage permissions, input intent, request cooldowns, and session tokens are not broadcast. Snapshots carry all current entities and combat state; effects are not required to reconstruct the world.
+Player snapshots add `lives`, `eliminated`, `invincibleUntil`, `bombCapacity`, `flameRange`, and `stats`. Bomb `ownerPassage` and simulated movement intent are now broadcast for local collision prediction; request cooldowns and session tokens remain private. All permissions and game outcomes remain server-authoritative. Snapshots carry all current entities and combat state; effects are not required to reconstruct the world. See [movement timing and reconciliation](movement-responsiveness.md).
 
 `stateSequence` increases for actions/state changes as well as simulation ticks, so a bomb placed between ticks cannot be discarded as a duplicate same-tick snapshot. `eventSequence` increases monotonically within a match. The frontend ignores old/wrong-match snapshots/events and reconciles entities by ID; a resume seeds the event cursor from the full snapshot.
 

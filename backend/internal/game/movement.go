@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"math"
 	"time"
 )
 
@@ -13,6 +12,11 @@ type Input struct {
 	Sequence  uint64 `json:"sequence"`
 	Direction string `json:"direction"`
 	Moving    bool   `json:"moving"`
+}
+
+type timedInput struct {
+	Input
+	at time.Time
 }
 
 func (g *Game) Input(id string, input Input, now time.Time) (string, string) {
@@ -44,6 +48,25 @@ func (g *Game) Input(id string, input Input, now time.Time) (string, string) {
 	}
 	// Releases always pass the limiter so a flood cannot leave movement stuck on.
 	p.credits = max(0, p.credits-1)
+	// Only server receipt time assigns movement duration. Neither packet count nor
+	// client timestamps can create simulation time. Clamp stale callers to the
+	// last simulated boundary (also important after bounded catch-up).
+	at := now
+	if at.Before(g.lastStep) {
+		at = g.lastStep
+	}
+	if n := len(p.pending); n > 0 && at.Before(p.pending[n-1].at) {
+		at = p.pending[n-1].at
+	}
+	if len(p.pending) >= 128 {
+		if input.Moving {
+			return "input_rate_limited", "Too many pending inputs."
+		}
+		// Preserve the release even when an abusive consumer fills the bounded queue.
+		p.pending[len(p.pending)-1] = timedInput{input, at}
+	} else {
+		p.pending = append(p.pending, timedInput{input, at})
+	}
 	p.Sequence, p.Direction, p.inputMoving = input.Sequence, input.Direction, input.Moving
 	g.stateSequence++
 	if !input.Moving {
@@ -52,37 +75,53 @@ func (g *Game) Input(id string, input Input, now time.Time) (string, string) {
 	return "", ""
 }
 
-func (g *Game) step() {
+// Input edges split a fixed step into measured intervals, so a 10ms tap
+// receives 10ms of movement rather than vanishing or receiving a whole tick.
+func (g *Game) step(start, end time.Time) {
 	for _, p := range g.players {
 		p.Moving = false
-		if !p.Connected || p.PermanentlyDisconnected || p.Eliminated || !p.inputMoving {
+		if !p.Connected || p.PermanentlyDisconnected || p.Eliminated {
+			p.pending = nil
+			p.Held = false
 			continue
 		}
-		oldX, oldY := p.X, p.Y
-		distance := Speed * Step.Seconds()
-		// Gentle corridor alignment allows quick turns near a tile center.
-		if p.Direction == "up" || p.Direction == "down" {
-			center := math.Floor(p.X) + .5
-			if offset := math.Abs(center - p.X); offset <= .15+epsilon && g.fitsPlayer(p, center, p.Y) {
-				p.X = center
-				distance = max(0, distance-offset)
+		cursor := start
+		consumed := 0
+		for _, event := range p.pending {
+			if event.at.After(end) {
+				break
 			}
-			if p.Direction == "up" {
-				distance = -distance
+			at := event.at
+			if at.Before(cursor) {
+				at = cursor
 			}
-			p.Y = sweep(p.Y, p.X, distance, false, func(x, y int) bool { return g.solidFor(p, x, y) })
-		} else {
-			center := math.Floor(p.Y) + .5
-			if offset := math.Abs(center - p.Y); offset <= .15+epsilon && g.fitsPlayer(p, p.X, center) {
-				p.Y = center
-				distance = max(0, distance-offset)
-			}
-			if p.Direction == "left" {
-				distance = -distance
-			}
-			p.X = sweep(p.X, p.Y, distance, true, func(x, y int) bool { return g.solidFor(p, x, y) })
+			g.moveInterval(p, at.Sub(cursor))
+			p.ProcessedSequence, p.InputReceivedAt = event.Sequence, at.UnixMilli()
+			p.InputDirection, p.Held = event.Direction, event.Moving
+			cursor = at
+			consumed++
 		}
-		p.Moving = math.Abs(p.X-oldX) > epsilon || math.Abs(p.Y-oldY) > epsilon
+		p.pending = p.pending[consumed:]
+		g.moveInterval(p, end.Sub(cursor))
+		if !p.Held {
+			p.Moving = false
+		}
+	}
+}
+
+func (g *Game) moveInterval(p *Player, duration time.Duration) {
+	if !p.Held {
+		return
+	}
+	// Small bounded movement slices match prediction and revoke bomb passage as
+	// soon as the owner fully exits, even when several input edges share a tick.
+	for duration > 0 {
+		part := min(duration, 10*time.Millisecond)
+		oldX, oldY := p.X, p.Y
+		g.movePlayer(p, p.Speed*part.Seconds())
+		p.Moving = p.Moving || p.X != oldX || p.Y != oldY
+		g.revokePassage()
+		duration -= part
 	}
 }
 

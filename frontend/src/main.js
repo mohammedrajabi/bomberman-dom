@@ -106,6 +106,8 @@ const client = createSocketClient({
       screen.update(latest, selfId);
     } else if (message.type === "server.error") {
       joining = false;
+      if (["input_rate_limited", "invalid_input", "invalid_direction"].includes(message.payload.code))
+        screen.gameInputRejected();
       if (["invalid_chat", "rate_limited"].includes(message.payload.code))
         screen.chat.error(message.payload.message);
       else

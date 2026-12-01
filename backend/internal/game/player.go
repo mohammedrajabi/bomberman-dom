@@ -16,6 +16,12 @@ type Player struct {
 	Direction               string     `json:"direction"`
 	Moving                  bool       `json:"moving"`
 	Sequence                uint64     `json:"sequence"`
+	ProcessedSequence       uint64     `json:"processedSequence"`
+	InputReceivedAt         int64      `json:"inputReceivedAt"`
+	InputDirection          string     `json:"inputDirection"`
+	Held                    bool       `json:"inputMoving"`
+	TravelDirection         string     `json:"travelDirection"`
+	Speed                   float64    `json:"speed"`
 	PermanentlyDisconnected bool       `json:"permanentlyDisconnected"`
 	Lives                   int        `json:"lives"`
 	Eliminated              bool       `json:"eliminated"`
@@ -28,11 +34,12 @@ type Player struct {
 	inputMoving             bool
 	credits                 float64
 	creditTime              time.Time
+	pending                 []timedInput
 }
 
 func spawn(identity Identity, index int, now time.Time) *Player {
 	point := Spawns[index]
-	return &Player{Identity: identity, X: point.X, Y: point.Y, Direction: "down", credits: 40, creditTime: now}
+	return &Player{Identity: identity, X: point.X, Y: point.Y, Direction: "down", InputDirection: "down", Speed: Speed, credits: 40, creditTime: now}
 }
 
 // SetConnection stops motion on disconnect/takeover and resets connection-local sequences.
@@ -41,6 +48,8 @@ func (g *Game) SetConnection(id string, connected, permanent bool) {
 		g.stateSequence++
 		p.Connected, p.PermanentlyDisconnected = connected, permanent
 		p.Moving, p.inputMoving = false, false
+		p.Held, p.pending, p.TravelDirection = false, nil, ""
+		p.ProcessedSequence, p.InputReceivedAt = 0, 0
 		if connected {
 			p.Sequence = 0
 		}

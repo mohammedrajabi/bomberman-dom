@@ -4,6 +4,8 @@ A multiplayer browser game built with the existing custom JavaScript Mini-Framew
 
 ## Run locally
 
+Movement now uses local prediction/reconciliation and an 80 ms remote interpolation buffer. See [movement architecture, file inventory, and validation](docs/movement-responsiveness.md).
+
 Install Go 1.25 or newer. No Node.js, frontend packages, or build step are required. From the repository root:
 
 ```sh
