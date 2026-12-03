@@ -216,3 +216,18 @@
     visibility: hidden;
   }
 }
+.powerup-layer { position: absolute; inset: 0; pointer-events: none; }
+.arena-powerup { position: absolute; width: var(--tile); height: var(--tile); pointer-events: none; }
+.arena-powerup::after {
+  content: ""; position: absolute; inset: 15%; border: 2px solid #ffe6a4;
+  background: #202435 var(--icon) center / 85% no-repeat; image-rendering: pixelated;
+  animation: item-bob 1.4s steps(2, end) infinite alternate;
+}
+.arena-powerup[data-kind="bomb"] { --icon: url("../assets/sprites/up-bomb.svg"); }
+.arena-powerup[data-kind="flame"] { --icon: url("../assets/sprites/up-flame.svg"); }
+.arena-powerup[data-kind="speed"] { --icon: url("../assets/sprites/up-speed.svg"); }
+@keyframes item-bob { to { transform: translateY(-2px); } }
+.pickup-flash { animation: pickup-flash .28s ease-out forwards; }
+@keyframes pickup-flash { to { transform: translateY(-40%) scale(1.15); opacity: 0; } }
+.game-hud .upgrade-count { font: 600 .7rem/1.35 system-ui, sans-serif; color: #e0e6ff; }
+@media (prefers-reduced-motion: reduce) { .arena-powerup::after { animation: none; } }

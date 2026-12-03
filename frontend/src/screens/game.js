@@ -69,6 +69,7 @@ export function gameScreen({ send, onLeave }) {
   let ended = false;
   let tileNodes = [];
   let lastState = -1;
+  let limits;
   let spectatorText;
 
   function render(now) {
@@ -171,6 +172,15 @@ export function gameScreen({ send, onLeave }) {
       const row = rows.get(player.id);
       if (!row) continue;
       const flags = `${player.lives}/${player.eliminated}/${player.invincibleUntil > data.serverTime}`;
+      if (limits) {
+        const values = [player.bombCapacity, player.flameRange, player.speed];
+        const key = values.join("/");
+        if (row.upgradeKey !== key) {
+          row.upgrades.text(`💣${values[0]}/${limits.bomb} 🔥${values[1]}/${limits.flame} ⚡${values[2]}/${limits.speed}`);
+          row.upgrades.attr("aria-label", `Bomb capacity ${values[0]} of ${limits.bomb}, flame range ${values[1]} of ${limits.flame}, speed ${values[2]} of ${limits.speed} tiles per second`);
+          row.upgradeKey = key;
+        }
+      }
       if (row.combat !== flags) {
         row.actor
           .attr("data-eliminated", player.eliminated)
@@ -188,6 +198,7 @@ export function gameScreen({ send, onLeave }) {
     root,
     sidebar,
     start(data, id) {
+      limits = data.upgradeLimits;
       selfId = id;
       if (matchId !== data.id) {
         matchId = data.id;
@@ -215,6 +226,7 @@ export function gameScreen({ send, onLeave }) {
             );
           const status = element("span").class("muted");
           const lives = element("span").class("life-count");
+          const upgrades = element("span").class("upgrade-count");
           hud.child(
             element("article")
               .attr("data-self", player.id === selfId)
@@ -224,11 +236,12 @@ export function gameScreen({ send, onLeave }) {
                   element("strong").text(name),
                   status,
                   lives,
+                  upgrades,
                 ),
               ),
           );
           actors.child(actor);
-          rows.set(player.id, { actor, status, lives });
+          rows.set(player.id, { actor, status, lives, upgrades });
         }
       }
       timeline.reset(data, performance.now());

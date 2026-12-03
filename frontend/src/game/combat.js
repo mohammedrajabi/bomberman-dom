@@ -7,7 +7,9 @@ export function combatRenderer(arena) {
   const effects = element("div")
     .class("combat-effects")
     .attr("aria-hidden", true);
-  arena.children(bombs, flames, effects);
+  const items = element("div").class("powerup-layer");
+  arena.children(items, bombs, flames, effects);
+  const itemNodes = new Map();
   let matchId;
   let tiles = [];
   let types = [];
@@ -75,7 +77,31 @@ export function combatRenderer(arena) {
     }
   }
 
+  function addItem(item) {
+    if (itemNodes.has(item.id)) return;
+    const node = element("div").class("arena-powerup").attr("style", tileStyle(item))
+      .attr("data-item-id", item.id).attr("data-kind", item.type)
+      .attr("role", "img").attr("aria-label", item.type + " upgrade");
+    items.child(node);
+    itemNodes.set(item.id, node);
+  }
+
+  function removeItem(item, collected) {
+    const node = itemNodes.get(item.id);
+    if (!node) return;
+    itemNodes.delete(item.id);
+    if (collected && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.removeAttr("data-item-id").class("pickup-flash");
+      effects.child(node);
+      node.on("animationend", event => {
+        if (event.animationName === "pickup-flash") node.remove();
+      });
+    } else node.remove();
+  }
+
   function clear() {
+    items.clear();
+    itemNodes.clear();
     bombs.clear();
     flames.clear();
     effects.clear();
@@ -96,7 +122,9 @@ export function combatRenderer(arena) {
       }
     },
     snapshot(data) {
-      if (data.matchId !== matchId) return;
+      if (data.matchId !== matchId || (data.eventSequence ?? 0) < lastEvent) return;
+      for (const item of data.powerups ?? []) addItem(item);
+      if (itemNodes.size) prune(itemNodes, data.powerups ?? []);
       for (const cell of data.destroyedBlocks ?? []) destroy(cell, true);
       for (const bomb of data.bombs ?? []) addBomb(bomb, data.serverTime);
       for (const flame of data.flames ?? []) addFlame(flame);
@@ -107,6 +135,9 @@ export function combatRenderer(arena) {
     event(event) {
       if (event.matchId !== matchId || event.sequence <= lastEvent) return;
       lastEvent = event.sequence;
+      if (event.event === "powerup.spawned") addItem(event.data);
+      if (event.event === "powerup.collected") removeItem(event.data, true);
+      if (event.event === "powerup.destroyed") removeItem(event.data, false);
       if (event.event === "bomb.placed") addBomb(event.data, event.serverTime);
       if (event.event === "bomb.exploded") {
         bombNodes.get(event.data.bombId)?.remove();

@@ -1,10 +1,10 @@
 # Bomberman-DOM
 
-A multiplayer browser game built with the existing custom JavaScript Mini-Framework and Go. **M3 — Bomb Combat** supports complete matches: bombs, chain reactions, block destruction, three lives, damage/invincibility, spectators, winners/draws, standings, and coordinated return to the lobby. M0–M2 registration, skins, chat, themes, matchmaking, movement, and 30-second resumption remain available. See [project design](docs/project-design.md), [M1 lobby](docs/m1-lobby.md), [M2 movement](docs/m2-gameplay.md), and [M3 combat/protocol](docs/m3-combat.md).
+**M4 adds collectible power-ups to multiplayer matches.** Destroying a block can reveal Bomb Up, Flame Up or Speed Up. Each player's HUD shows lives, bomb capacity, flame range and speed. Go owns drops, pickups and stat changes. Read [M4 rules and protocol](docs/m4-powerups.md), [M3 combat](docs/m3-combat.md), [movement](docs/m2-gameplay.md) and [the lobby guide](docs/m1-lobby.md).
 
 ## Run locally
 
-Movement now uses local prediction/reconciliation and an 80 ms remote interpolation buffer. See [movement architecture, file inventory, and validation](docs/movement-responsiveness.md).
+Movement now uses local prediction/reconciliation and an 80 ms remote interpolation buffer. See [movement architecture](docs/m2-gameplay.md).
 
 Install Go 1.25 or newer. No Node.js, frontend packages, or build step are required. From the repository root:
 
@@ -111,4 +111,4 @@ Integration tests use the actual frontend files and a real local HTTP/WebSocket 
 6. Players start with three lives and receive 1.25 seconds of invincibility after damage. Zero lives turns a player into a spectator with chat. One remaining active player wins; simultaneous final elimination is a draw. Results stay visible until everyone selects **Return to lobby** or an unready disconnected session expires. Names, skins, sessions, and leadership order persist; combat state resets for the next round.
 7. **Leave lobby** releases a slot immediately; closing a tab uses the grace period. **Leave match** permanently forfeits your combat slot. New registration waits until results are resolved or all members permanently leave. Refresh during a match/results to verify state restoration.
 
-All state is in memory and is cleared when Go restarts. Reconnect is manual after a dropped connection; refresh resumes automatically using sessionStorage and restores current combat/results. M3 has no power-ups, upgrades, AI, teams, ghost mode, or bomb pushing/passing. Detailed timing, collision, return policy, event schemas, and test coverage are in [M3 combat](docs/m3-combat.md).
+All state is in memory and is cleared when Go restarts. Reconnect is manual after a dropped connection; refresh resumes automatically using sessionStorage and restores current combat/results. Upgrades survive damage and reconnection and reset for the next match. Detailed timing, collision, return policy, event schemas, and test coverage are in [M3 combat](docs/m3-combat.md).

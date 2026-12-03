@@ -121,7 +121,7 @@ export function multiplayerScreen({
       game.root,
       results.root,
       element("footer").children(
-        element("span").text("BOMB COMBAT · M3"),
+        element("span").text("POWER-UPS · M4"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),
       ),
     );

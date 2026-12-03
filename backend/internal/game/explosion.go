@@ -55,6 +55,7 @@ func (g *Game) resolveExplosions(now time.Time) {
 	// destroyed by one blast still stops all other blasts in this same step.
 	before := append([]Tile(nil), g.Arena.Tiles...)
 	detonated := make(map[string]bool)
+	firstNewFlame := len(g.flames)
 	destroyed := make(map[Cell]string)
 	for len(queue) > 0 {
 		bomb := queue[0]
@@ -107,6 +108,7 @@ func (g *Game) resolveExplosions(now time.Time) {
 		}
 	}
 	g.bombs = remaining
+	g.burnItems(g.flames[firstNewFlame:], now)
 	// Apply changes in row-major order, never Go map iteration order.
 	for y := range g.Arena.Rows {
 		for x := range g.Arena.Columns {
@@ -125,6 +127,7 @@ func (g *Game) resolveExplosions(now time.Time) {
 				Cell
 				Revision uint64 `json:"revision"`
 			}{cell, g.mapRevision}, now)
+			g.reveal(cell, now)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 )
 
 type Config struct {
+	Powerups      PowerupConfig
 	Fuse          time.Duration
 	FlameDuration time.Duration
 	Invincibility time.Duration
@@ -16,7 +17,7 @@ type Config struct {
 }
 
 func DefaultConfig() Config {
-	return Config{Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3}
+	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3}
 }
 
 type Cell struct {

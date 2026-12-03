@@ -2,35 +2,42 @@
 // The lobby manager's mutex is the only state lock; no per-player loops exist.
 package game
 
-import "time"
+import (
+	"math/rand"
+	"time"
+)
 
 const Step = 50 * time.Millisecond
 
 type Snapshot struct {
-	MatchID         string   `json:"matchId"`
-	Tick            uint64   `json:"tick"`
-	ServerTime      int64    `json:"serverTime"`
-	Players         []Player `json:"players"`
-	Bombs           []Bomb   `json:"bombs"`
-	Flames          []Flame  `json:"flames"`
-	DestroyedBlocks []Cell   `json:"destroyedBlocks"`
-	MapRevision     uint64   `json:"mapRevision"`
-	ActivePlayers   int      `json:"activePlayers"`
-	Status          string   `json:"status"`
-	Result          *Result  `json:"result,omitempty"`
-	StateSequence   uint64   `json:"stateSequence"`
-	EventSequence   uint64   `json:"eventSequence"`
+	Powerups        []Powerup `json:"powerups"`
+	MatchID         string    `json:"matchId"`
+	Tick            uint64    `json:"tick"`
+	ServerTime      int64     `json:"serverTime"`
+	Players         []Player  `json:"players"`
+	Bombs           []Bomb    `json:"bombs"`
+	Flames          []Flame   `json:"flames"`
+	DestroyedBlocks []Cell    `json:"destroyedBlocks"`
+	MapRevision     uint64    `json:"mapRevision"`
+	ActivePlayers   int       `json:"activePlayers"`
+	Status          string    `json:"status"`
+	Result          *Result   `json:"result,omitempty"`
+	StateSequence   uint64    `json:"stateSequence"`
+	EventSequence   uint64    `json:"eventSequence"`
 }
 
 type Started struct {
-	ID        string `json:"id"`
-	MapID     string `json:"mapId"`
-	Arena     Arena  `json:"arena"`
-	StartedAt int64  `json:"startedAt"`
+	UpgradeLimits UpgradeLimits `json:"upgradeLimits"`
+	ID            string        `json:"id"`
+	MapID         string        `json:"mapId"`
+	Arena         Arena         `json:"arena"`
+	StartedAt     int64         `json:"startedAt"`
 	Snapshot
 }
 
 type Game struct {
+	items         []Powerup
+	dropRNG       *rand.Rand
 	ID            string
 	MapID         string
 	Arena         Arena
@@ -62,6 +69,7 @@ func NewWithConfig(id, theme string, roster []Identity, now time.Time, seed int6
 		panic("invalid combat configuration")
 	}
 	g := &Game{ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}
+	g.dropRNG = newDropRNG(seed)
 	for i, identity := range roster {
 		p := spawn(identity, i, now)
 		p.Lives, p.BombCapacity, p.FlameRange = config.Lives, config.Capacity, config.Range
@@ -88,6 +96,11 @@ func (g *Game) Advance(now time.Time) bool {
 		g.resolveExplosions(g.lastStep)
 		g.damagePlayers(g.lastStep)
 		g.ResolveResult(g.lastStep)
+		if g.result == nil {
+			g.collectItems(g.lastStep)
+		} else {
+			g.items = nil
+		}
 		g.stateSequence++
 		changed = true
 		if g.result != nil {
@@ -102,6 +115,7 @@ func (g *Game) Snapshot() Snapshot {
 	if g.result != nil {
 		result.Status = "ended"
 	}
+	result.Powerups = append([]Powerup{}, g.items...)
 	for _, bomb := range g.bombs {
 		result.Bombs = append(result.Bombs, *bomb)
 	}
@@ -112,5 +126,5 @@ func (g *Game) Snapshot() Snapshot {
 }
 
 func (g *Game) Started() Started {
-	return Started{ID: g.ID, MapID: g.MapID, Arena: g.Arena, StartedAt: g.started.UnixMilli(), Snapshot: g.Snapshot()}
+	return Started{UpgradeLimits: g.Config.Powerups.Limits, ID: g.ID, MapID: g.MapID, Arena: g.Arena, StartedAt: g.started.UnixMilli(), Snapshot: g.Snapshot()}
 }

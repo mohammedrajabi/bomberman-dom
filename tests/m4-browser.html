@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>M4 renderer check</title>
+<link rel="stylesheet" href="/css/main.css"><link rel="stylesheet" href="/css/game.css"><link rel="stylesheet" href="/css/combat.css">
+<main class="multiplayer" data-playing="true"><output>Running renderer checks…</output></main>
+<script type="module">
+import {gameScreen} from "/src/screens/game.js";
+const main=document.querySelector("main"), output=document.querySelector("output");
+const screen=gameScreen({send:()=>true,onLeave:()=>{}});
+main.appendChild(screen.root.node);
+const cells=Array(195).fill("empty");
+const players=["red","blue","green","yellow"].map((skinId,i)=>({
+ id:String(i),nickname:"Player "+(i+1),skinId,x:1.5+i*3,y:1.5,
+ connected:true,speed:3,bombCapacity:1,flameRange:2,lives:3,
+ direction:"right",inputDirection:"right",sequence:0,processedSequence:0
+}));
+const kinds=["bomb","flame","speed"];
+const items=Array.from({length:18},(_,i)=>({id:"item"+i,type:kinds[i%3],x:1+i%12,y:4+Math.floor(i/12)}));
+const state={id:"test",matchId:"test",mapId:"classic",tick:0,stateSequence:0,eventSequence:0,serverTime:1000,
+ status:"playing",activePlayers:4,players,arena:{rows:13,columns:15,tiles:cells},upgradeLimits:{bomb:5,flame:6,speed:5},
+ powerups:items,bombs:[],flames:[],destroyedBlocks:[],mapRevision:0};
+screen.start(state,"0"); screen.setActive(true,true);
+const check=(ok,message)=>{if(!ok)throw Error(message)};
+const arena=document.querySelector(".game-arena");
+let samples=[];
+function verify(){
+ const stable=document.querySelector('[data-item-id="item5"]');
+ const oldState={...state};
+ for(let i=0;i<3;i++){
+  const player=players[i];
+  player[["bombCapacity","flameRange","speed"][i]] += [1,1,.5][i];
+  screen.event({matchId:"test",sequence:++state.eventSequence,event:"powerup.collected",data:{...items[i],playerId:player.id}});
+ }
+ screen.event({matchId:"test",sequence:++state.eventSequence,event:"powerup.destroyed",data:items[3]});
+ screen.snapshot({...oldState,stateSequence:++state.stateSequence});
+ check(!document.querySelector('[data-item-id="item0"]'),"stale item restored");
+ state.powerups=items.slice(4);
+ for(let i=0;i<4;i++) {
+  state.bombs.push({id:"b"+i,x:2+i*3,y:7,explodeAt:90000});
+  state.flames.push({id:"f"+i,tiles:Array.from({length:6},(_,j)=>({x:2+i*3,y:7-j}))});
+ }
+ screen.snapshot({...state,stateSequence:++state.stateSequence});
+ const hud=[...document.querySelectorAll(".upgrade-count")].map(n=>n.textContent);
+ check(hud[0].includes("💣2/5") && hud[1].includes("🔥3/6") && hud[2].includes("⚡3.5/5"),"HUD identity mismatch");
+ check(document.querySelector('[data-item-id="item5"]')===stable,"stable item rebuilt");
+ check(document.querySelectorAll("[data-item-id]").length===14,"item reconciliation");
+ screen.start(state,"0");
+ check(document.querySelectorAll("[data-item-id]").length===14,"resume item count");
+}
+try {
+ verify();
+ const timer=setInterval(()=>{
+  state.tick++;state.serverTime+=50;
+  screen.snapshot({...state,stateSequence:++state.stateSequence});
+  if(state.tick%22===0 && arena.dataset.frameStats) samples.push(JSON.parse(arena.dataset.frameStats));
+  if(samples.length===8){
+   clearInterval(timer);
+   output.textContent="Passed · four HUDs, pickup, destruction, stale snapshot and resume · FPS / p95 ms: "+samples.map(s=>s.fps+"/"+s.p95).join(", ");
+  }
+ },50);
+} catch(e){output.textContent="Failed · "+e.message;throw e}
+</script>
