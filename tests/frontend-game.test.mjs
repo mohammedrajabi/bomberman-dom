@@ -80,6 +80,30 @@ test("WASD aliases and Space reservation", () => {
   s.controller.destroy();
 });
 
+test("respawn suspends intent while tracking held directions and releases", () => {
+  const s = surface();
+  s.emit("keydown", "w");
+  s.controller.resetMovement(false);
+  s.emit("keydown", "d");
+  assert.equal(s.sent.length, 1);
+  s.controller.resetMovement(true);
+  assert.deepEqual(s.sent.at(-1), { sequence: 2, direction: "right", moving: true });
+  s.controller.resetMovement(false);
+  s.emit("keyup", "d");
+  s.controller.resetMovement(true);
+  assert.deepEqual(s.sent.at(-1), { sequence: 3, direction: "up", moving: true });
+  s.controller.resetMovement(false);
+  s.emit("keyup", "w");
+  s.controller.resetMovement(true);
+  assert.equal(s.sent.length, 3);
+  s.emit("keydown", "a");
+  s.controller.resetMovement(false);
+  s.emit("blur");
+  s.controller.resetMovement(true);
+  assert.equal(s.sent.length, 4);
+  s.controller.destroy();
+});
+
 function snapshot(tick, time, x) {
   return {
     matchId: "m",

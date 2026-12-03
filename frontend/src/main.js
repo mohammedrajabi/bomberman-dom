@@ -107,6 +107,9 @@ const client = createSocketClient({
       latest = { ...latest, status: "ended", result: message.payload };
       screen.update(latest, selfId);
     } else if (message.type === "server.error") {
+      // Expected placement rejections should not open the feedback banner.
+      if (["bomb_capacity", "bomb_tile_occupied", "bomb_rate_limited", "respawning"].includes(message.payload.code))
+        return;
       joining = false;
       if (["input_rate_limited", "invalid_input", "invalid_direction"].includes(message.payload.code))
         screen.gameInputRejected();

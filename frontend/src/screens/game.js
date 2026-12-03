@@ -201,8 +201,9 @@ export function gameScreen({ send, onLeave, sound = () => {} }) {
     const resetKeys = localLives !== self?.lives || awaitingSpawn !== !!self?.respawning;
     awaitingSpawn = !!self?.respawning;
     localLives = self?.lives;
-    if (resetKeys) keyboard?.stop();
     eliminated = !!self?.eliminated;
+    if (resetKeys)
+      keyboard?.resetMovement(!awaitingSpawn && !eliminated && !ended);
     const notice = `${eliminated}/${ended}/${data.activePlayers}`;
     if (notice !== spectatorText) {
       spectator

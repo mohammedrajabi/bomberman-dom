@@ -25,9 +25,11 @@ export function createKeyboardController(
   let sequence = 0;
   let direction = "down";
   let moving = false;
+  let movementEnabled = true;
   let spaceHeld = false;
 
   function update() {
+    if (!movementEnabled) return;
     const next = [...held.values()].at(-1);
     const nextMoving = !!next;
     const nextDirection = next ?? direction;
@@ -85,6 +87,13 @@ export function createKeyboardController(
   page.addEventListener("visibilitychange", visibility);
   return {
     stop,
+    // The server discarded the old intent. Retain physical keys and send a
+    // fresh sequence only once the authoritative player can move again.
+    resetMovement(enabled) {
+      movementEnabled = enabled;
+      moving = false;
+      update();
+    },
     destroy({ notify = true } = {}) {
       if (notify) stop();
       else held.clear();
