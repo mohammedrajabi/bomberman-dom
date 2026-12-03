@@ -33,7 +33,16 @@ function button(page, text) {
 }
 async function inspectSettings(page, name) {
   await page.command("Page.bringToFront");
+  await until(page,"qa.fpsFrames.size===1");
+  assert.ok(await page.evaluate('document.querySelectorAll(".game-fps").length===1 && !!document.querySelector(".game-fps").closest(".masthead")'),"FPS in shared header on "+name);
   await button(page,"⚙ Settings");
+  const header=await page.evaluate('document.querySelector(".masthead").getBoundingClientRect().toJSON()');
+  await page.evaluate('document.querySelector(".game-settings fieldset:last-of-type input").click()');
+  assert.deepEqual(await page.evaluate('document.querySelector(".masthead").getBoundingClientRect().toJSON()'),header);
+  assert.equal(await page.evaluate('document.querySelector(".game-fps").dataset.visible'),await page.evaluate('String(document.querySelector(".game-settings fieldset:last-of-type input").checked)'));
+  await page.evaluate('document.querySelector(".game-settings fieldset:last-of-type input").click()');
+  if(await page.evaluate('document.querySelector(".game-settings fieldset:last-of-type input").checked'))
+    await until(page,'/^[0-9]+ FPS$/.test(document.querySelector(".game-fps").textContent)');
   assert.ok(await page.evaluate(`(()=>{
     const dialog=document.querySelector(".game-settings"), trigger=document.querySelector('[aria-label="Game settings"]');
     const r=dialog.getBoundingClientRect(), b=trigger.getBoundingClientRect();
@@ -60,7 +69,7 @@ async function key(page, key, down = true) {
   );
 }
 const instrumentation = `
-window.qa={frames:new Set(), loops:new Set(), loopStarts:0, starts:0, sends:0, events:{}, sockets:0, networkMs:[]};
+window.qa={frames:new Set(), fpsFrames:new Set(), loops:new Set(), loopStarts:0, starts:0, sends:0, events:{}, sockets:0, networkMs:[]};
 const NativeSocket=window.WebSocket;
 window.WebSocket=class extends NativeSocket {
   constructor(...args) { super(...args); qa.socket=this;qa.sockets++;
@@ -68,6 +77,7 @@ window.WebSocket=class extends NativeSocket {
       const {type,payload}=JSON.parse(e.data);
       if(type==="game.started") {qa.starts++;qa.match=payload;qa.snapshot=payload}
       if(type==="game.snapshot") qa.snapshot=payload;
+      if(type==="lobby.state") qa.lobby=payload;
       if(type==="game.event") qa.events[payload.event]=(qa.events[payload.event]??0)+1;
     });
   }
@@ -82,6 +92,7 @@ qa.intervals=[]; let previous;
 document.addEventListener("visibilitychange",()=>{previous=undefined});
 window.requestAnimationFrame=fn=>{
   const id=raf(t=>{
+    qa.fpsFrames.delete(id);
     if(qa.frames.delete(id) && !document.hidden){
       if(previous!==undefined) qa.intervals.push(t-previous);
       previous=t;
@@ -89,9 +100,10 @@ window.requestAnimationFrame=fn=>{
     fn(t);
   });
   if(fn.name==="render") qa.frames.add(id);
+  if(fn.name==="measureFrame") qa.fpsFrames.add(id);
   return id;
 };
-window.cancelAnimationFrame=id=>{if(qa.frames.delete(id)) previous=undefined;cancel(id)};
+window.cancelAnimationFrame=id=>{qa.fpsFrames.delete(id);if(qa.frames.delete(id)) previous=undefined;cancel(id)};
 for(const method of ["start","stop"]){
   const native=AudioBufferSourceNode.prototype[method];
   AudioBufferSourceNode.prototype[method]=function(...args){
@@ -296,6 +308,8 @@ try {
     for (const p of pages) {
       await p.command("Page.bringToFront");
       await until(p, '!document.querySelector(".results-layout").hidden');
+      assert.ok(await p.evaluate('[...document.querySelectorAll(".result-actions button,.rematch-countdown")].every(n=>{const r=n.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})'),
+        "Rematch decision controls visible without scrolling");
       assert.equal(
         await p.evaluate(
           'document.querySelector(".results-layout h1").textContent',
@@ -312,9 +326,32 @@ try {
       );
     }
     if(round===1) await inspectSettings(a,"results");
-    for (const p of pages) await button(p, "Return to lobby");
-    await until(a, '!document.querySelector(".lobby-grid").hidden');
-    if(round===1) await inspectSettings(a,"returned-lobby");
+    if(round===1 && process.env.ARENA_RESULTS_SCREENSHOT==="1") {
+      const {data}=await a.command("Page.captureScreenshot",{format:"png"});
+      const path=join(tmpdir(),"bomberman-rematch-results.png");
+      writeFileSync(path,Buffer.from(data,"base64"));
+      console.log("Results screenshot",path);
+    }
+    const voteDeadline=await a.evaluate("qa.lobby.rematchDeadline");
+    for(const p of pages) assert.equal(await p.evaluate("qa.lobby.rematchDeadline"),voteDeadline);
+    assert.equal(voteDeadline,await a.evaluate("qa.lobby.result.endedAt+20000"));
+    if(round===1) {
+      await button(a,"Play Again");
+      await Promise.all(pages.map(p=>until(p,'document.querySelector(".rematch-votes").textContent.includes("1 / 4")')));
+      await button(a,"✓ Play Again");
+      await until(a,'document.querySelector(".rematch-votes").textContent.includes("0 / 4")');
+      for (const p of pages) await button(p,"Play Again");
+      await until(a,'!document.querySelector(".lobby-grid").hidden');
+      await inspectSettings(a,"returned-lobby");
+    } else {
+      for (const p of pages) await button(p,"Exit");
+      for (const [i,p] of pages.entries()) {
+        await until(p,'!document.querySelector(".registration").hidden');
+        assert.equal(await p.evaluate('document.querySelector("#join-nickname").value'),"Runner"+i);
+        assert.ok((await p.evaluate('document.querySelector(".registration .skin-card[aria-pressed=true] img").src')).endsWith(["red","blue","green","yellow"][i]+".svg"));
+      }
+      await inspectSettings(a,"home-after-exit");
+    }
     assert.equal(
       await a.evaluate(
         'document.querySelectorAll(".game-actor,.arena-tile,.combat-flame").length',

@@ -243,3 +243,14 @@
 .arena-powerup[data-kind="speed"] { --rim:#eeda71; }
 .arena-powerup::after { border-color:var(--rim); border-bottom-width:3px; border-radius:12%; }
 .game-layout[data-online="false"] *::after { animation-play-state:paused; }
+
+.result-actions { display:flex; justify-content:center; gap:.75rem; flex-wrap:wrap; }
+.result-actions button { min-width:10rem; }
+.result-actions button[aria-pressed="true"] { background:#263f31; color:#c8ffa5; border-color:#a1f771; }
+.rematch-countdown {
+  margin:1rem 0 1.5rem; padding:1rem; border-block:1px solid #56617f;
+  background:#11192c; color:#ffce63; font-size:1.15rem; font-weight:bold;
+  font-variant-numeric:tabular-nums; min-height:3.5rem;
+}
+.rematch-votes { color:#c9d5ed; font-weight:bold; margin-top:1.25rem; }
+@media(max-width:500px) { .result-actions button { flex:1; min-width:8rem; } }

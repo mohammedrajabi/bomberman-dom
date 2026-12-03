@@ -7,6 +7,7 @@ import { createKeyboardController } from "../frontend/src/game/keyboard.js";
 import { createTimeline } from "../frontend/src/game/interpolation.js";
 import { createPredictor } from "../frontend/src/game/prediction.js";
 import { createGamePreferences, keyLabel } from "../frontend/src/game/preferences.js";
+import { createFrameMeter } from "../frontend/src/game/frame-meter.js";
 
 test("game screen resumes held movement through prediction after immediate and delayed respawn", async () => {
   const target = new EventTarget(), page = new EventTarget();
@@ -22,7 +23,7 @@ test("game screen resumes held movement through prediction after immediate and d
   }
   const source = await readFile(new URL("../frontend/src/screens/game.js", import.meta.url), "utf8");
   const context = {
-    element, state, character: element, createTimeline, createGamePreferences, keyLabel,
+    element, state, character: element, createTimeline, createGamePreferences, keyLabel, createFrameMeter,
     createPredictor: () => (predictor = createPredictor()),
     createKeyboardController: (send, options) => createKeyboardController(send, { ...options, target, page }),
     combatRenderer: () => ({ snapshot() {}, start() {}, clear() {}, release() {} }),

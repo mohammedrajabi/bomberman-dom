@@ -1,16 +1,32 @@
-import { element } from "../../framework/index.js";
+import { element, state } from "../../framework/index.js";
 import { character } from "../components/characters.js";
 
-export function resultsScreen(send) {
+export function resultsScreen(send, onExit) {
   const outcome = element("h1");
   const winner = element("div").class("result-winner");
   const standings = element("tbody");
-  const note = element("p").class("muted").attr("role", "status");
+  const note = element("p").class("rematch-votes").attr("role", "status");
   let matchId;
+  let voted = false;
+  let deadline = 0;
+  let online = false;
+  const timeText = state("Waiting for server…");
+  const timer = element("p")
+    .class("rematch-countdown")
+    .attr("role", "timer")
+    .attr("aria-label", "Rematch voting countdown")
+    .bindText(timeText);
   const button = element("button")
     .attr("type", "button")
-    .text("Return to lobby")
-    .on("click", () => send("game.return_to_lobby", { matchId }));
+    .text("Play Again")
+    .on("click", () =>
+      send("game.rematch_vote", { matchId, playAgain: !voted }),
+    );
+  const exit = element("button")
+    .attr("type", "button")
+    .class("secondary")
+    .text("Exit")
+    .on("click", onExit);
   const sidebar = element("aside");
   const headers = [
     "Rank",
@@ -42,9 +58,15 @@ export function resultsScreen(send) {
           element("p").class("eyebrow").text("MATCH COMPLETE"),
           outcome,
           winner,
-          element("div").class("standings-scroll").child(table),
           note,
-          button,
+          timer,
+          element("div").class("result-actions").children(button, exit),
+          element("p")
+            .class("muted")
+            .text(
+              "Select Play Again to vote. Select it again to cancel. At least two players are needed.",
+            ),
+          element("div").class("standings-scroll").child(table),
         ),
       sidebar,
     );
@@ -52,11 +74,26 @@ export function resultsScreen(send) {
   return {
     root,
     sidebar,
-    update(result, selfId, returned, total, online) {
+    refreshTime(now) {
+      const remaining = deadline
+        ? Math.max(0, Math.ceil((deadline - now) / 1000))
+        : 0;
+      timeText.set(
+        remaining
+          ? `NEXT ROUND DECISION IN ${remaining}s`
+          : "Waiting for server…",
+      );
+      button.attr("disabled", !online || !remaining);
+    },
+    update(result, selfId, returned, total, connected, voteDeadline) {
       if (!result) return;
       if (matchId !== result.matchId) {
         matchId = result.matchId;
-        const label = result.draw ? "draw" : result.winnerId === selfId ? "victory" : "defeat";
+        const label = result.draw
+          ? "draw"
+          : result.winnerId === selfId
+            ? "victory"
+            : "defeat";
         root.attr("data-outcome", label);
         outcome.text(label.toUpperCase());
         winner.clear();
@@ -76,7 +113,7 @@ export function resultsScreen(send) {
           standings.child(
             element("tr")
               .attr("data-self", player.id === selfId)
-              .attr("data-winner",player.id === result.winnerId)
+              .attr("data-winner", player.id === result.winnerId)
               .children(
                 element("td").text(player.rank),
                 element("td").text(
@@ -90,13 +127,13 @@ export function resultsScreen(send) {
           );
         }
       }
-      const ready = returned.includes(selfId);
+      online = connected;
+      deadline = voteDeadline;
+      voted = returned.includes(selfId);
       button
-        .attr("disabled", !online || ready)
-        .text(ready ? "Ready for lobby" : "Return to lobby");
-      note.text(
-        `${returned.length} / ${total} players ready. The lobby restarts when everyone returns. Disconnected sessions have 30 seconds to reconnect or expire.`,
-      );
+        .attr("aria-pressed", voted)
+        .text(voted ? "✓ Play Again" : "Play Again");
+      note.text(`${returned.length} / ${total} players voted to play again`);
     },
   };
 }

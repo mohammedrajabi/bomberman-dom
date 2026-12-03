@@ -7,6 +7,7 @@ import { resultsScreen } from "./results.js";
 import { landingScreen } from "./landing.js";
 import { gameSettings } from "../components/game-settings.js";
 import { createGamePreferences } from "../game/preferences.js";
+import { fpsCounter } from "../components/fps-counter.js";
 
 export function multiplayerScreen({
   status,
@@ -100,14 +101,17 @@ export function multiplayerScreen({
     .attr("hidden", true)
     .children(playerPanel, mapPanel, chat.root);
   const preferences = createGamePreferences();
-  const game = gameScreen({ send, onLeave, preferences, sound: name => audio.play(name) });
+  const fps = fpsCounter(preferences);
+  fps.refresh();
+  if (!document.hidden) fps.start();
+  const game = gameScreen({ send, onLeave, preferences, getFrameStats: () => fps.stats, sound: name => audio.play(name) });
   const settings = gameSettings({
     preferences, audio,
     onOpen() { game.setSettingsOpen(true); },
     onClose() { if (!game.setSettingsOpen(false)) settings.trigger.focus(); },
-    onChange() { game.refreshSettings(); },
+    onChange() { fps.refresh(); game.refreshSettings(); },
   });
-  const results = resultsScreen(send);
+  const results = resultsScreen(send, onLeave);
   const reconnect = element("button").attr("type", "button")
     .class("secondary compact").text("Reconnect").on("click", onReconnect);
   const root = element("main")
@@ -119,7 +123,7 @@ export function multiplayerScreen({
           element("span").text("B / DOM"),
           count,
           element("div").class("masthead-actions").children(
-            element("span").attr("role","status").bindText(status), settings.trigger),
+            element("span").attr("role","status").bindText(status), fps.root, settings.trigger),
         ),
       element("div")
         .class("connection-tools")
@@ -152,7 +156,9 @@ export function multiplayerScreen({
   let chatLocation = "lobby";
   let lastSecond;
   let soundedResult;
+  let homeProfile;
   function refreshTime() {
+    if (latest?.status === "ended" && currentId) results.refreshTime(Date.now() + offset);
     if (!latest || !currentId || !online || !["waiting","countdown"].includes(latest.status)) return;
     const now = Date.now() + offset;
     const deadline =
@@ -196,6 +202,7 @@ export function multiplayerScreen({
         latest.returnedPlayerIds ?? [],
         latest.playerCount,
         online,
+        latest.rematchDeadline ?? 0,
       );
     const destination = started ? "game" : ended ? "results" : "lobby";
     if (destination !== chatLocation) {
@@ -213,7 +220,9 @@ export function multiplayerScreen({
     }
     count.text(`${latest.playerCount} / 4 PLAYERS`);
     joinNotice.text(
-      latest.match
+      latest.rematching
+        ? "A rematch countdown is in progress. Registration opens when the match is resolved."
+        : latest.match
         ? "Match in progress. Registration opens after the results are resolved."
         : latest.playerCount >= 4
           ? "Lobby full. Disconnected players keep their reserved slots for 30 seconds."
@@ -221,8 +230,9 @@ export function multiplayerScreen({
     );
     join.update(
       latest.players,
-      "",
-      !online || !!latest.match || latest.playerCount >= 4 || !!currentId,
+      currentId,
+      !online || !!latest.match || latest.rematching || latest.playerCount >= 4 || !!currentId,
+      true,
     );
     edit.update(latest.players, currentId, !online || started || ended);
     chat.lock(!online || !self);
@@ -231,6 +241,8 @@ export function multiplayerScreen({
       : "";
     if (self && signatures.profile !== profileKey) {
       edit.setProfile(self);
+      join.setProfile(self);
+      homeProfile = self;
       signatures.profile = profileKey;
     }
     const rosterKey = JSON.stringify([
@@ -283,6 +295,12 @@ export function multiplayerScreen({
   return {
     root,
     chat,
+    showHome() {
+      entered = true;
+      render();
+      if (homeProfile) join.setProfile(homeProfile);
+    },
+    setPageActive(value) { if (value) fps.start(); else fps.stop(); },
     startGame(data, id) {
       game.start(data, id);
     },

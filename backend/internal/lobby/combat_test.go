@@ -139,7 +139,7 @@ func TestWinnerResultsAndCoordinatedReturn(t *testing.T) {
 	checkCode(t, peers[0], "server.error", "wrong_match")
 }
 
-func TestSimultaneousDrawAndDisconnectedReturnBarrier(t *testing.T) {
+func TestSimultaneousDrawAndDisconnectedVotingDeadline(t *testing.T) {
 	m, peers, started := activeLobby(t)
 	quickCombat(m)
 	now := started
@@ -159,17 +159,18 @@ func TestSimultaneousDrawAndDisconnectedReturnBarrier(t *testing.T) {
 		command(m, p, "game.return_to_lobby", map[string]string{"matchId": id}, now)
 	}
 	m.Disconnect(peers[3], now)
-	m.Tick(now.Add(29 * time.Second))
+	deadline := m.rematchDeadline
+	m.Tick(deadline.Add(-time.Millisecond))
 	if m.game == nil {
-		t.Fatal("return barrier discarded grace period")
+		t.Fatal("voting ended before the deadline")
 	}
-	m.Tick(now.Add(30 * time.Second))
-	if m.game != nil || stateOf(m, now).Status != "waiting" || len(m.players) != 3 {
-		t.Fatal("expired member blocked return or started a premature match")
+	m.Tick(deadline)
+	if m.game != nil || stateOf(m, deadline).Status != "countdown" || len(m.players) != 3 {
+		t.Fatal("disconnected member blocked the rematch")
 	}
 	var credentials map[string]string
 	_ = json.Unmarshal(peers[0].last(t, "session.accepted"), &credentials)
-	command(m, &testPeer{}, "session.resume", credentials, now.Add(31*time.Second))
+	command(m, &testPeer{}, "session.resume", credentials, deadline.Add(time.Second))
 }
 
 func TestReturningRequiresCompletedCurrentMatch(t *testing.T) {

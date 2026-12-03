@@ -78,9 +78,12 @@ const client = createSocketClient({
       selfId = "";
       saveToken("");
       feedback.set(
-        "You left the lobby. Your skin and slot are available again.",
+        message.payload.reason === "rematch_not_joined"
+          ? "The rematch vote has ended. Choose your nickname and skin to join again."
+          : "You left the session. Your skin and slot are available again.",
       );
       screen.update(latest, selfId);
+      screen.showHome();
     } else if (message.type === "lobby.state") {
       latest = message.payload;
       screen.update(latest, selfId);
@@ -188,6 +191,7 @@ document.addEventListener("click", e => {
 });
 function visibility() {
   audio.pause(document.hidden);
+  screen.setPageActive(!document.hidden);
   if (!document.hidden) client.recover();
 }
 document.addEventListener("visibilitychange", visibility);
@@ -200,6 +204,7 @@ window.addEventListener("pagehide", () => {
   pendingPing = false;
   client.disconnect();
   audio.destroy();
+  screen.setPageActive(false);
 });
 
 window.addEventListener("pageshow", (event) => {
@@ -208,6 +213,7 @@ window.addEventListener("pageshow", (event) => {
   It indicates whether the page was restored from the browser's Back/Forward Cache (BFCache).
   */
   if (event.persisted) {
+    screen.setPageActive(!document.hidden);
     clock = setInterval(() => screen.refreshTime(), 250);
     client.connect();
   }

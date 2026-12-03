@@ -1,5 +1,7 @@
 # M3 — Bomb combat, elimination, and results
 
+The results return policy below is superseded by [rematch voting and exit](rematches.md).
+
 M3 extends M0–M2 with authoritative bombs, chain reactions, destructible blocks, damage, lives, spectators, standings, and another-round transitions. All shared state remains in Go under the lobby manager's existing mutex. One 50 ms ticker drives matchmaking and the game; bombs have no individual goroutines or timers. The Mini-Framework and buildless frontend are unchanged.
 
 ## Rules and configurable defaults

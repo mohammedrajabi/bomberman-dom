@@ -10,6 +10,15 @@ export function profileForm({ editing = false, onSubmit }) {
     .attr("autocomplete", "off")
     .attr("required", true);
   const picker = skinPicker(() => {});
+  if (!editing) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("bomberman.profile"));
+      if (typeof saved?.nickname === "string" && typeof saved?.skinId === "string") {
+        nickname.value(saved.nickname);
+        picker.select(saved.skinId);
+      }
+    } catch { /* The form remains usable when local storage is unavailable. */ }
+  }
   const hint = element("p").class("field-error").attr("id",inputId+"-hint").attr("role","status");
   nickname.attr("aria-describedby", inputId+"-hint");
   function validate() {
@@ -46,11 +55,15 @@ export function profileForm({ editing = false, onSubmit }) {
       nickname.value(player.nickname);
       validate();
       picker.select(player.skinId);
+      if (!editing) {
+        try { localStorage.setItem("bomberman.profile", JSON.stringify({nickname:player.nickname, skinId:player.skinId})); }
+        catch { /* Keep the current form values in memory. */ }
+      }
     },
-    update(players, selfId, locked) {
-      picker.update(players, selfId, locked);
+    update(players, selfId, locked, editable = false) {
+      picker.update(players, selfId, locked && !editable);
       submit.attr("disabled", locked);
-      nickname.attr("disabled", locked);
+      nickname.attr("disabled", locked && !editable);
     },
   };
 }

@@ -5,11 +5,10 @@ import { createTimeline } from "../game/interpolation.js";
 import { createPredictor } from "../game/prediction.js";
 import { combatRenderer } from "../game/combat.js";
 import { createGamePreferences, keyLabel } from "../game/preferences.js";
+import { createFrameMeter } from "../game/frame-meter.js";
 
-export function gameScreen({ send, onLeave, preferences = createGamePreferences(), sound = () => {} }) {
+export function gameScreen({ send, onLeave, preferences = createGamePreferences(), getFrameStats, sound = () => {} }) {
   let bindings = preferences.bindings;
-  const fpsText = state("— FPS");
-  const fpsCounter = element("span").class("game-fps").attr("data-visible", preferences.showFPS).bindText(fpsText);
   let settingsOpen = false;
   const hud = element("div")
     .class("game-hud")
@@ -41,7 +40,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       element("div")
         .class("game-stage")
         .children(
-          element("div").class("game-hud-bar").children(title, fpsCounter),
+          element("div").class("game-hud-bar").child(title),
           hud,
           spectator,
           arena,
@@ -68,9 +67,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   let keyboard;
   let frameId;
   let rows = new Map();
-  let previousFrame;
-  let measuredAt;
-  let intervals = [];
+  const frameMeter = getFrameStats ? undefined : createFrameMeter();
+  let lastStats;
   let running = false;
   let eliminated = false;
   let localLives;
@@ -139,27 +137,17 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   }
   function render(now) {
     draw(timeline.sample(now), prediction.sample(now), now);
-    // Share the one-second sampling window with the optional visible counter.
-    if (previousFrame !== undefined) intervals.push(now - previousFrame);
-    previousFrame = now;
-    measuredAt ??= now;
-    if (now - measuredAt >= 1000) {
-      const ordered = [...intervals].sort((a, b) => a - b);
-      const fps = Math.round((intervals.length * 1000) / (now - measuredAt));
-      if (preferences.showFPS) fpsText.set(fps + " FPS");
+    const stats = getFrameStats ? getFrameStats() : frameMeter.sample(now);
+    if (stats && stats !== lastStats) {
+      lastStats = stats;
       arena.attr(
         "data-frame-stats",
         JSON.stringify({
-          fps,
-          p95: Number(
-            (ordered[Math.floor(ordered.length * 0.95)] ?? 0).toFixed(1),
-          ),
+          ...stats,
           network: timeline.diagnostics(),
           prediction: prediction.diagnostics(),
         }),
       );
-      intervals = [];
-      measuredAt = now;
     }
     if (running) frameId = requestAnimationFrame(render);
   }
@@ -182,9 +170,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       running = true;
       still = reducedMotion.matches;
       reducedMotion.addEventListener("change", motionPreference);
-      previousFrame = undefined;
-      measuredAt = undefined;
-      intervals = [];
+      frameMeter?.reset();
+      lastStats = undefined;
       frameId = requestAnimationFrame(render);
     } else if (!animate && running) {
       running = false;
@@ -268,7 +255,6 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     },
     refreshSettings() {
       bindings = preferences.bindings;
-      fpsCounter.attr("data-visible", preferences.showFPS);
       reconcile();
     },
     start(data, id) {
