@@ -1,91 +1,186 @@
-// Transport only: application state and screen rendering belong to the caller.
-// WebSocket client manager
+// Go remains the authority for identity and the 30-second reservation.
+const grace = 30_000;
+const maxBackoff = 4_000;
+
 export function createSocketClient({
+  getToken = () => "",
   onStatus = () => {},
   onMessage = () => {},
   onError = () => {},
+  onExpired = () => {},
+  now = Date.now,
+  schedule = setTimeout,
+  cancel = clearTimeout,
+  open = () => {
+    const url = new URL("/ws", location.href);
+    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+    return new WebSocket(url);
+  },
 } = {}) {
-  let socket;
+  let socket,
+    retry,
+    expiry,
+    deadline,
+    handshake,
+    attempt = 0,
+    ready = false,
+    resuming = false;
+  let retryPublic = true;
 
-  function disconnect() {
-    if (socket) {
-      const previous = socket;
-      socket = undefined;
-      previous.close(1000, "client disconnecting");
-    }
-    onStatus("Disconnected");
+  function clearTimers() {
+    cancel(retry);
+    cancel(expiry);
+    cancel(handshake);
+    retry = expiry = deadline = handshake = undefined;
+    attempt = 0;
   }
-
-  function connect() {
-    if (socket) disconnect();
-    onStatus("Connecting…");
-    const url = new URL("/ws", window.location.href);
-    url.protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    let current;
-    try {
-      // Create a WebSocket object and initiates the connection to the backend.
-      current = new WebSocket(url); // represents the specific connection created by this call to connect().
-      socket = current; // represents the application's active connection.
-    } catch {
-      onStatus("Error");
-      onError("Could not open WebSocket. Open the app through the Go server.");
+  function detach() {
+    cancel(handshake);
+    const old = socket;
+    socket = undefined;
+    ready = resuming = false;
+    if (old) {
+      old.onopen = old.onmessage = old.onerror = old.onclose = null;
+      old.close();
+    }
+  }
+  function expired(reason) {
+    detach();
+    clearTimers();
+    onExpired(reason);
+    onStatus("Session expired");
+  }
+  function startWindow() {
+    if (deadline !== undefined) return;
+    deadline = now() + grace;
+    expiry = schedule(
+      () => expired("Your session expired. Join again to play."),
+      grace,
+    );
+  }
+  function lost() {
+    detach();
+    onStatus("Connection lost");
+    if (!getToken()) {
+      if (retryPublic)
+        retry = schedule(connect, Math.min(500 * 2 ** attempt++, maxBackoff));
       return;
     }
-
-    // WebSocket event handlers
+    startWindow();
+    if (now() >= deadline)
+      return expired("Your session expired. Join again to play.");
+    const delay = Math.min(500 * 2 ** attempt++, maxBackoff);
+    cancel(retry);
+    if (now() + delay < deadline) retry = schedule(connect, delay);
+  }
+  function connect() {
+    if (socket) return;
+    if (getToken()) startWindow();
+    if (deadline !== undefined && now() >= deadline)
+      return expired("Your session expired. Join again to play.");
+    cancel(retry);
+    onStatus(
+      deadline === undefined && !attempt ? "Connecting…" : "Reconnecting…",
+    );
+    let current;
+    try {
+      current = open();
+    } catch {
+      lost();
+      return;
+    }
+    socket = current;
+    handshake = schedule(() => {
+      if (current === socket) lost();
+    }, 5000);
     current.onopen = () => {
-      // Checks whether this connection is still the active connection
-      if (socket === current) onStatus("Connected");
-    };
-    current.onclose = () => {
       if (socket !== current) return;
-      socket = undefined;
-      onStatus("Disconnected");
+      const token = getToken();
+      if (token) {
+        resuming = true;
+        onStatus("Reconnecting…");
+        try {
+          current.send(
+            JSON.stringify({ type: "session.resume", payload: { token } }),
+          );
+        } catch {
+          lost();
+        }
+      } else {
+        clearTimers();
+        ready = true;
+        onStatus("Connected");
+      }
+    };
+    current.onclose = (event) => {
+      if (current !== socket) return;
+      if (event.code === 4001) expired("Your session is open in another tab.");
+      else lost();
     };
     current.onerror = () => {
-      if (socket !== current) return;
-      onStatus("Error");
-      onError(
-        "WebSocket connection failed. Check that the Go server is running.",
-      );
+      if (current === socket) onError("The connection was interrupted.");
     };
-    // onmessage is automatically called whenever the backend sends a WebSocket message.
     current.onmessage = (event) => {
-      if (socket !== current) return;
+      if (current !== socket) return;
       let message;
       try {
         message = JSON.parse(event.data);
-        if (
-          !message ||
-          typeof message.type !== "string" ||
-          !message.payload ||
-          typeof message.payload !== "object" ||
-          Array.isArray(message.payload)
-        ) {
-          throw new Error("Invalid envelope");
-        }
       } catch {
-        onError("Received an invalid JSON message from the server.");
+        /* Report below. */
+      }
+      if (
+        !message ||
+        typeof message.type !== "string" ||
+        !message.payload ||
+        typeof message.payload !== "object" ||
+        Array.isArray(message.payload)
+      ) {
+        onError("Received an invalid server message.");
         return;
       }
+      if (resuming && message.type === "session.rejected") {
+        // The socket can still watch the public lobby after the credential expires.
+        clearTimers();
+        resuming = false;
+        ready = true;
+        onExpired(message.payload.message);
+        onStatus("Session expired", true);
+        send("lobby.watch");
+        return;
+      }
+      if (resuming && message.type === "session.accepted") {
+        clearTimers();
+        resuming = false;
+        ready = true;
+        onMessage(message);
+        onStatus("Reconnected");
+        return;
+      }
+      if (message.type === "session.accepted") retryPublic = true;
       onMessage(message);
     };
   }
-
   function send(type, payload = {}) {
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      onError("No active connection. Select Reconnect to try again.");
-      return false;
-    }
-
+    if (!ready || socket?.readyState !== 1) return false;
+    if (type === "session.leave") retryPublic = false;
     try {
       socket.send(JSON.stringify({ type, payload }));
       return true;
     } catch {
-      onError("Could not send the message.");
+      lost();
       return false;
     }
   }
-
-  return { connect, disconnect, send };
+  return {
+    connect,
+    send,
+    recover() {
+      if (deadline !== undefined || retry !== undefined) connect();
+    },
+    disconnect() {
+      clearTimers();
+      detach();
+      onStatus("Disconnected");
+    },
+  };
 }

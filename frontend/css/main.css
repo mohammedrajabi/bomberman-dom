@@ -227,3 +227,32 @@ summary { cursor: pointer; color: #a1f771; font-size: .875rem; padding: .5rem 0;
   .connection-tools span { flex-basis: 100%; }
   .map-preview { height: 180px; }
 }
+
+.cabinet { position:relative; isolation:isolate; }
+.menu-art {
+  margin:0 auto; width:min(100%,36rem); height:clamp(90px,19vh,160px);
+  background: url("../assets/maps/classic.svg") center / cover;
+  image-rendering:pixelated; border-block:3px solid #8580b8;
+  animation:menu-pan 14s ease-in-out infinite alternate;
+}
+@keyframes menu-pan { to {background-position:55% 62%;} }
+.title-dom { text-shadow:2px 2px #684e32; }
+.audio-settings { position:relative; }
+.audio-settings summary { padding:.4rem; }
+.audio-options {
+  position:absolute; z-index:8; inset-inline-end:0; top:100%;
+  width:16rem; padding:.75rem 1rem; background:#191f39; border:2px solid #7884a7;
+}
+.audio-options label { display:grid; grid-template-columns:5rem 1fr; gap:.75rem; align-items:center; min-height:2.2rem; }
+.audio-options input { accent-color:#a1f771; padding:0; }
+.audio-options input[type=checkbox] { width:1rem; }
+.field-error { margin:0; color:#ffcf93; font-size:.875rem; }
+.field-error:empty { display:none; }
+input[aria-invalid=true] { border-color:#ffb690; }
+.skin-card:hover:not(:disabled), .map-choices button:hover:not(:disabled) { border-color:#c7d6f8; }
+.skin-card[aria-pressed=true] .skin-availability { color:#c1ff9c; font-weight:700; }
+.map-preview { border-bottom-color:#384564; }
+.countdown { padding:.6rem; background:#101427; border-block:1px solid #584e45; }
+.chat-meta { align-items:baseline; }
+.chat-message time { font-variant-numeric:tabular-nums; }
+@media(prefers-reduced-motion:reduce) { .menu-art {animation:none;} }

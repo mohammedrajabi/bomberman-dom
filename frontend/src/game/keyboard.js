@@ -12,7 +12,7 @@ const directions = {
 function typing(target) {
   return (
     target?.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName)
+    ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "SUMMARY"].includes(target?.tagName)
   );
 }
 

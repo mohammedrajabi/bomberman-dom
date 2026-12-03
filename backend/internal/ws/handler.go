@@ -193,10 +193,11 @@ func (h *Handler) Close() {
 // The queue is never closed: senders can race shutdown without panicking.
 // This peer struct represents an individual WebSocket client and manages its connection, outgoing messages, and shutdown process.
 type peer struct {
-	conn *websocket.Conn
-	out  chan Message  // A channel used to queue outgoing messages before sending them to the client.
-	done chan struct{} // A channel used to signal that the peer is shutting down.
-	once sync.Once     // Ensures that the shutdown operation executes only once, preventing problems such as closing an already closed channel.
+	replaced bool // Written before closing done, read by the writer after receiving done.
+	conn     *websocket.Conn
+	out      chan Message  // A channel used to queue outgoing messages before sending them to the client.
+	done     chan struct{} // A channel used to signal that the peer is shutting down.
+	once     sync.Once     // Ensures that the shutdown operation executes only once, preventing problems such as closing an already closed channel.
 }
 
 func (p *peer) Send(event string, payload any) {
@@ -229,6 +230,14 @@ func (p *peer) Close() {
 	p.once.Do(func() { close(p.done); p.conn.Close() })
 }
 
+// Notify a superseded tab so automatic retries cannot steal the session back.
+func (p *peer) Replaced() {
+	p.once.Do(func() {
+		p.replaced = true
+		close(p.done)
+	})
+}
+
 func (p *peer) Active() bool {
 	select {
 	case <-p.done:
@@ -241,12 +250,16 @@ func (p *peer) Active() bool {
 // This writeLoop() method is responsible for sending outgoing WebSocket messages
 // And checking whether the client connection is still alive.
 func (p *peer) writeLoop() {
+	defer p.conn.Close()
 	defer p.Close()
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-p.done:
+			if p.replaced {
+				_ = p.conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4001, "session replaced"), time.Now().Add(time.Second))
+			}
 			return
 		case message := <-p.out:
 			// Set a five-second write deadline.

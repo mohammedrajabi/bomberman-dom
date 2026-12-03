@@ -42,10 +42,10 @@ export function chatPanel(onSend) {
   let rows = [];
   let pendingText;
   // Scroll geometry has no Mini-Framework API; all content still uses builders.
-  function append(message, forceScroll = false) {
+  function append(message, forceScroll = false, history = false) {
     if (ids.has(message.id)) return;
-    const nearBottom =
-      log.node.scrollHeight - log.node.scrollTop - log.node.clientHeight < 60;
+    const nearBottom = !history && (forceScroll ||
+      log.node.scrollHeight - log.node.scrollTop - log.node.clientHeight < 60);
     if (ids.size === 0) empty.remove();
     ids.add(message.id);
     const row = element("article")
@@ -73,7 +73,7 @@ export function chatPanel(onSend) {
       ids.delete(old.id);
       old.row.remove();
     }
-    if (nearBottom || forceScroll) log.node.scrollTop = log.node.scrollHeight;
+    if (nearBottom) log.node.scrollTop = log.node.scrollHeight;
   }
   return {
     root: element("section")
@@ -84,7 +84,7 @@ export function chatPanel(onSend) {
       ids = new Set();
       rows = [];
       if (!messages.length) log.child(empty);
-      for (const message of messages) append(message, true);
+      for (const message of messages) append(message, false, true);
       // History arrives just before the lobby becomes visible on join/resume.
       requestAnimationFrame(() => {
         log.node.scrollTop = log.node.scrollHeight;

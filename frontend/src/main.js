@@ -1,10 +1,12 @@
 import { state } from "../framework/index.js";
 import { createSocketClient } from "./net/websocket.js";
 import { multiplayerScreen } from "./screens/multiplayer.js";
+import { createAudio } from "./audio/audio.js";
 
 const status = state("Connecting…");
 const detail = state("Opening a connection to the server.");
 const feedback = state("");
+const audio = createAudio();
 const storageKey = "bomberman.session";
 let token = "";
 try {
@@ -30,25 +32,30 @@ let pingTimer;
 let pingStarted;
 let pendingPing = false;
 
-// Create a WebSocket client
-// Passing an object containing three callback functions
 const client = createSocketClient({
-  onStatus(value) {
+  getToken: () => token,
+  onExpired(reason) {
+    saveToken("");
+    selfId = "";
+    feedback.set(reason);
+    screen?.update(latest, selfId);
+  },
+  onStatus(value, publicSocket = false) {
     status.set(value);
-    screen?.setOnline(value === "Connected");
-    if (value === "Connected") {
+    const connected = publicSocket || value === "Connected" || value === "Reconnected";
+    screen?.setOnline(connected);
+    if (connected) {
       ping();
-      if (token) client.send("session.resume", { token });
-      else client.send("lobby.watch");
+      if (value === "Connected") client.send("lobby.watch");
     } else {
       joining = false;
       clearTimeout(pingTimer);
       pendingPing = false;
-      detail.set(
-        value === "Connecting…"
-          ? "Opening a connection to the server."
-          : "Connection unavailable. Check the server, then reconnect.",
-      );
+      detail.set(value === "Reconnecting…" ? "Restoring your session…"
+        : value === "Connecting…" ? "Opening a connection to the server."
+        : value === "Session expired" ? "Reconnect to enter the lobby again."
+        : token ? "Controls paused. Trying to reconnect within 30 seconds."
+        : "Connection unavailable. Select Reconnect to try again.");
     }
   },
   onMessage(message) {
@@ -61,17 +68,12 @@ const client = createSocketClient({
     } else if (message.type === "session.accepted") {
       joining = false;
       selfId = message.payload.playerId;
+      if (status.get() === "Session expired") status.set("Connected");
       saveToken(message.payload.token);
       feedback.set("");
     } else if (message.type === "session.rejected") {
       joining = false;
       feedback.set(message.payload.message);
-      if (message.payload.code === "invalid_session") {
-        saveToken("");
-        selfId = "";
-        screen.update(latest, selfId);
-        client.send("lobby.watch");
-      }
     } else if (message.type === "session.left") {
       selfId = "";
       saveToken("");
@@ -88,7 +90,7 @@ const client = createSocketClient({
       screen.chat.append(message.payload, message.payload.playerId === selfId);
       if (message.payload.playerId === selfId) screen.chat.acknowledge();
     } else if (message.type === "game.started") {
-      screen.startGame(message.payload, selfId);
+      if (message.payload.status !== "ended") screen.startGame(message.payload, selfId);
       latest = {
         ...latest,
         status: message.payload.status === "ended" ? "ended" : "started",
@@ -157,9 +159,17 @@ screen = multiplayerScreen({
   detail,
   feedback,
   send,
+  audio,
+  returning: !!token,
   onPing: ping,
   onReconnect: () => client.connect(),
-  onLeave: () => send("session.leave"),
+  onLeave() {
+    // Commit the intent locally even when the network drops before the acknowledgement.
+    saveToken("");
+    selfId = "";
+    if (!send("session.leave")) client.disconnect();
+    screen.update(latest, selfId);
+  },
 });
 screen.root.mount(document.getElementById("app"));
 screen.update(latest, selfId);
@@ -167,12 +177,26 @@ let clock = setInterval(() => screen.refreshTime(), 250);
 
 client.connect();
 
+function gesture() { void audio.unlock(); }
+window.addEventListener("pointerdown", gesture, true);
+window.addEventListener("keydown", gesture, true);
+document.addEventListener("click", e => {
+  if (e.target.closest?.("button:not(:disabled)")) audio.play("select");
+});
+function visibility() {
+  audio.pause(document.hidden);
+  if (!document.hidden) client.recover();
+}
+document.addEventListener("visibilitychange", visibility);
+window.addEventListener("online", () => client.recover());
+
 // pagehide is a built-in browser event that fires when the browser hides the current page while navigating away from it.
 window.addEventListener("pagehide", () => {
   clearInterval(clock);
   clearTimeout(pingTimer);
   pendingPing = false;
   client.disconnect();
+  audio.destroy();
 });
 
 window.addEventListener("pageshow", (event) => {

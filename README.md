@@ -1,6 +1,8 @@
 # Bomberman-DOM
 
-**M4 adds collectible power-ups to multiplayer matches.** Destroying a block can reveal Bomb Up, Flame Up or Speed Up. Each player's HUD shows lives, bomb capacity, flame range and speed. Go owns drops, pickups and stat changes. Read [M4 rules and protocol](docs/m4-powerups.md), [M3 combat](docs/m3-combat.md), [movement](docs/m2-gameplay.md) and [the lobby guide](docs/m1-lobby.md).
+**M5 adds animated characters and combat, original chip music, sound controls, and automatic session recovery.** See the [M5 measurements and verification guide](docs/m5-polish-optimization.md).
+
+Destroying a block can reveal Bomb Up, Flame Up or Speed Up. Each player's HUD shows lives, bomb capacity, flame range and speed. Go owns drops, pickups and stat changes. Read [M4 rules and protocol](docs/m4-powerups.md), [M3 combat](docs/m3-combat.md), [movement](docs/m2-gameplay.md) and [the lobby guide](docs/m1-lobby.md).
 
 ## Run locally
 
@@ -13,7 +15,7 @@ go mod download
 go run ./backend/cmd/server
 ```
 
-Open [http://localhost:8080](http://localhost:8080). The page should show **Connected** and **Ping / pong verified** above registration. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping; **Reconnect** opens a fresh connection and resumes your session. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
+Open [http://localhost:8080](http://localhost:8080). Select **Enter multiplayer**. The connection bar shows **Connected** and the ping round trip. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping. A lost session reconnects automatically for up to 30 seconds. **Reconnect** can retry immediately. **Sound** controls master mute, music, and effects. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
 
 Configuration:
 
@@ -53,20 +55,24 @@ frontend/
   framework/                        # Existing Mini-Framework, unchanged
   src/
     main.js                         # Application initialization and ping state
-    net/websocket.js                # Reusable JSON WebSocket client
-    screens/landing.js              # Framework-rendered temporary screen
+    net/websocket.js                # WebSocket transport, retry and session resumption
+    screens/landing.js              # Main menu
     screens/multiplayer.js          # Registration and lobby
     screens/game.js                 # Static arena, actors, HUD, animation loop
     screens/results.js              # Winner/draw, standings, coordinated return
     game/{keyboard,interpolation}.js # Input changes and ordered snapshot interpolation
     game/combat.js                  # Stable bomb/flame entities and tile changes
-    components/{characters,profile,chat}.js
+    audio/audio.js                  # Original synthesized music and sound effects
+    components/{characters,profile,chat,audio-settings}.js
+tests/browser/                      # Chrome DevTools traces and multiplayer verification
+tests/polish.test.mjs               # Deterministic transport and audio tests
+docs/m5-polish-optimization.md
 docs/project-design.md
 go.mod
 go.sum
 ```
 
-The original `frontend/framework` and `frontend/src` layout is retained. The M0 landing module remains available, while the entry point initializes registration, lobby, gameplay, and results screens. The Mini-Framework is unchanged. Game styling is in `frontend/css/game.css` and `frontend/css/combat.css`; frontend unit tests are in `tests/frontend-game.test.mjs`.
+The entry point coordinates menu, registration, lobby, gameplay and results using the custom Mini-Framework. Game styling lives in `frontend/css/game.css` and `frontend/css/combat.css`.
 
 ## Architecture and protocol
 
@@ -96,7 +102,7 @@ go fmt ./...
 go vet ./...
 go test ./...
 go test -race ./...
-node --test tests/frontend-game.test.mjs
+node --test tests/*.test.mjs
 ```
 
 Integration tests use the actual frontend files and a real local HTTP/WebSocket server to cover static assets, same-origin ping/pong, validation and recovery, cross-origin rejection, simultaneous clients, oversized messages, shutdown, registration, public/private event separation, leader map selection, chat, session takeover, and leaving. Lobby unit tests use explicit timestamps to verify exact waiting, countdown, and expiration boundaries without sleeps. JavaScript syntax can be checked with `node --check <file>`; Node is only needed for this optional development check.
@@ -107,8 +113,8 @@ Integration tests use the actual frontend files and a real local HTTP/WebSocket 
 2. Check the occupied skins, player count, your profile highlight, and the leader crown. Edit your nickname/skin using **Change nickname or skin**. Only the leader's theme buttons are enabled.
 3. Send chat with Enter or **Send**. Try an empty message. Nicknames and messages containing markup display as plain text.
 4. With two or three connected players, wait for the first player's 20-second waiting period to finish. Four connected players trigger the 10-second countdown immediately. All players enter the same arena. Hold WASD/arrows to move; press Space to place a bomb. Bombs have a 2-second fuse, range 2, and capacity 1. Escape the blast, destroy blocks, and watch lives across tabs.
-5. During a countdown, leave or navigate away until only one player remains connected; the countdown cancels. Disconnected slots remain reserved for 30 seconds. Refresh or **Reconnect** within that period to resume the same identity. After expiration, the skin/slot is released and leadership transfers if needed.
+5. During a countdown, leave or navigate away until only one player remains connected; the countdown cancels. Disconnected slots remain reserved for 30 seconds. An unexpected disconnect automatically resumes the same identity during that period. After expiration, the skin/slot is released and leadership transfers if needed.
 6. Players start with three lives and receive 1.25 seconds of invincibility after damage. Zero lives turns a player into a spectator with chat. One remaining active player wins; simultaneous final elimination is a draw. Results stay visible until everyone selects **Return to lobby** or an unready disconnected session expires. Names, skins, sessions, and leadership order persist; combat state resets for the next round.
 7. **Leave lobby** releases a slot immediately; closing a tab uses the grace period. **Leave match** permanently forfeits your combat slot. New registration waits until results are resolved or all members permanently leave. Refresh during a match/results to verify state restoration.
 
-All state is in memory and is cleared when Go restarts. Reconnect is manual after a dropped connection; refresh resumes automatically using sessionStorage and restores current combat/results. Upgrades survive damage and reconnection and reset for the next match. Detailed timing, collision, return policy, event schemas, and test coverage are in [M3 combat](docs/m3-combat.md).
+All state is in memory and is cleared when Go restarts. Dropped connections and refreshes resume using the private sessionStorage credential and restore current combat or results. Upgrades survive damage and reconnection and reset for the next match. Detailed timing, collision, return policy, event schemas, and test coverage are in [M3 combat](docs/m3-combat.md).

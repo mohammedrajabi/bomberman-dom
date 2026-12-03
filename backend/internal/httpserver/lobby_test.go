@@ -84,6 +84,16 @@ func TestLobbyOverWebSocket(t *testing.T) {
 	if resumed["playerId"] != accepted["playerId"] {
 		t.Fatal("identity changed during resume")
 	}
+	// An auto-retrying tab must be able to distinguish a takeover from packet loss.
+	for {
+		_, _, err := a.ReadMessage()
+		if websocket.IsCloseError(err, 4001) {
+			break
+		}
+		if err != nil {
+			t.Fatalf("superseded session close: %v", err)
+		}
+	}
 	if !strings.Contains(string(readEvent(t, replacement, "chat.history")), "Alice") {
 		t.Fatal("history not replayed")
 	}

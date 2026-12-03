@@ -26,7 +26,7 @@ const (
 // Peer represents a player's connection and defines how to send messages, close the connection, and check if it is active.
 type Peer interface {
 	Send(string, any)
-	Close()
+	Replaced()
 	Active() bool
 }
 
@@ -229,7 +229,7 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 		}
 		if old := target.peer; old != nil && old != peer {
 			delete(m.watchers, old)
-			old.Close()
+			old.Replaced()
 		}
 		target.peer, target.Connected, target.expires = peer, true, time.Time{}
 		if m.game != nil {

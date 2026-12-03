@@ -32,6 +32,7 @@ export function combatRenderer(arena) {
         .class("block-debris")
         .attr("style", tileStyle(cell));
       debris.on("animationend", () => debris.remove());
+      debris.on("animationcancel", () => debris.remove());
       effects.child(debris);
     }
   }
@@ -53,14 +54,22 @@ export function combatRenderer(arena) {
     bombNodes.set(bomb.id, node);
   }
 
-  function addFlame(flame) {
+  function addFlame(flame, time) {
     if (flameNodes.has(flame.id)) return;
     const group = element("div")
       .class("flame-group")
       .attr("data-flame-id", flame.id);
+    if (Number.isFinite(flame.expiresAt) && Number.isFinite(time))
+      group.attr("style", `--flame-life:${Math.max(1,flame.expiresAt-time)}ms`);
+    const center = flame.tiles[0];
+    const cells = new Set(flame.tiles.map(p => p.y * 15 + p.x));
     for (const cell of flame.tiles) {
+      const dx = Math.sign(cell.x - center.x), dy = Math.sign(cell.y - center.y);
+      const end = !cells.has((cell.y + dy) * 15 + cell.x + dx);
+      const shape = dx || dy ? end ? "tip" : "ray" : "core";
+      const angle = dx > 0 ? 0 : dx < 0 ? 180 : dy > 0 ? 90 : 270;
       group.child(
-        element("div").class("combat-flame").attr("style", tileStyle(cell)),
+        element("div").class("combat-flame flame-"+shape).attr("style", tileStyle(cell)+";--angle:"+angle+"deg"),
       );
     }
     flames.child(group);
@@ -94,6 +103,9 @@ export function combatRenderer(arena) {
       node.removeAttr("data-item-id").class("pickup-flash");
       effects.child(node);
       node.on("animationend", event => {
+        if (event.animationName === "pickup-flash") node.remove();
+      });
+      node.on("animationcancel", event => {
         if (event.animationName === "pickup-flash") node.remove();
       });
     } else node.remove();
@@ -133,15 +145,21 @@ export function combatRenderer(arena) {
 
   return {
     clear,
+    release() { clear(); matchId = undefined; tiles = []; types = []; },
     start(id, nodes, kinds, sequence) {
-      clear();
+      if (id !== matchId || tiles !== nodes) clear();
+      else {
+        effects.clear();
+        // Restart fuse and flame envelopes against the server's restored clock.
+        bombs.clear(); bombNodes.clear();
+        flames.clear(); flameNodes.clear();
+        for (let i = 0; i < nodes.length; i++)
+          if (types[i] !== kinds[i]) nodes[i].removeClass("tile-"+types[i]).class("tile-"+kinds[i]);
+      }
       matchId = id;
       tiles = nodes;
       types = [...kinds];
       lastEvent = sequence ?? 0;
-      for (let i = 0; i < tiles.length; i++) {
-        tiles[i].attr("class", `arena-tile tile-${types[i]}`);
-      }
     },
     snapshot(data) {
       if (data.matchId !== matchId || (data.eventSequence ?? 0) < lastEvent) return;
@@ -150,7 +168,7 @@ export function combatRenderer(arena) {
       for (const cell of data.destroyedBlocks ?? []) destroy(cell, true);
       updateWarnings(data.bombs ?? []);
       for (const bomb of data.bombs ?? []) addBomb(bomb, data.serverTime);
-      for (const flame of data.flames ?? []) addFlame(flame);
+      for (const flame of data.flames ?? []) addFlame(flame, data.serverTime);
       prune(bombNodes, data.bombs ?? []);
       prune(flameNodes, data.flames ?? []);
       lastEvent = Math.max(lastEvent, data.eventSequence ?? 0);
@@ -166,9 +184,10 @@ export function combatRenderer(arena) {
         updateWarnings([...projected.values()].filter(b => b.id !== event.data.bombId));
         bombNodes.get(event.data.bombId)?.remove();
         bombNodes.delete(event.data.bombId);
-        addFlame(event.data);
+        addFlame(event.data, event.serverTime);
       }
       if (event.event === "block.destroyed") destroy(event.data, true);
+      return true;
     },
   };
 }

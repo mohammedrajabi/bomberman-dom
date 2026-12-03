@@ -67,6 +67,10 @@ export function skinPicker(onSelect) {
       players = list;
       selfId = id;
       disabled = locked;
+      if (players.some(p => p.skinId === selected && p.id !== selfId)) {
+        const available = skins.find(skin => !players.some(p => p.skinId === skin.id && p.id !== selfId));
+        if (available) selected = available.id;
+      }
       refresh();
     },
     select(id) {

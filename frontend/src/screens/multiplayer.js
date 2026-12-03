@@ -4,6 +4,8 @@ import { profileForm } from "../components/profile.js";
 import { chatPanel } from "../components/chat.js";
 import { gameScreen } from "./game.js";
 import { resultsScreen } from "./results.js";
+import { landingScreen } from "./landing.js";
+import { audioSettings } from "../components/audio-settings.js";
 
 export function multiplayerScreen({
   status,
@@ -13,7 +15,15 @@ export function multiplayerScreen({
   onPing,
   onReconnect,
   onLeave,
+  audio,
+  returning,
 }) {
+  let entered = returning;
+  const menu = landingScreen(() => {
+    entered = true;
+    render();
+    join.focus();
+  });
   const count = element("span").class("room-count");
   const error = element("p")
     .class("feedback")
@@ -88,8 +98,10 @@ export function multiplayerScreen({
     .class("lobby-grid")
     .attr("hidden", true)
     .children(playerPanel, mapPanel, chat.root);
-  const game = gameScreen({ send, onLeave });
+  const game = gameScreen({ send, onLeave, sound: name => audio.play(name) });
   const results = resultsScreen(send);
+  const reconnect = element("button").attr("type", "button")
+    .class("secondary compact").text("Reconnect").on("click", onReconnect);
   const root = element("main")
     .class("multiplayer")
     .children(
@@ -98,30 +110,28 @@ export function multiplayerScreen({
         .children(
           element("span").text("B / DOM"),
           count,
-          element("span").bindText(status),
+          element("span").attr("role","status").bindText(status),
         ),
       element("div")
         .class("connection-tools")
         .children(
           element("span").bindText(detail),
+          audioSettings(audio),
           element("button")
             .attr("type", "button")
             .class("secondary compact")
             .text("Test connection")
             .on("click", onPing),
-          element("button")
-            .attr("type", "button")
-            .class("secondary compact")
-            .text("Reconnect")
-            .on("click", onReconnect),
+          reconnect,
         ),
       error,
+      menu,
       registration,
       lobby,
       game.root,
       results.root,
       element("footer").children(
-        element("span").text("POWER-UPS · M4"),
+        element("span").text("BOMBERMAN-DOM"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),
       ),
     );
@@ -131,14 +141,19 @@ export function multiplayerScreen({
   let offset = 0;
   let signatures = {};
   let chatLocation = "lobby";
+  let lastSecond;
+  let soundedResult;
   function refreshTime() {
-    if (!latest) return;
+    if (!latest || !currentId || !online || !["waiting","countdown"].includes(latest.status)) return;
     const now = Date.now() + offset;
     const deadline =
       latest.status === "countdown"
         ? latest.countdownDeadline
         : latest.waitingDeadline;
     const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+    if (latest.status === "countdown" && remaining > 0 && remaining <= 3 && lastSecond !== remaining)
+      audio.play("countdown");
+    lastSecond = remaining;
     timerText.set(
       latest.status === "countdown"
         ? remaining
@@ -159,7 +174,8 @@ export function multiplayerScreen({
     const self = latest.players.find((p) => p.id === currentId);
     const started = !!self && latest.status === "started";
     const ended = !!self && latest.status === "ended";
-    registration.attr("hidden", !!self);
+    menu.attr("hidden", entered || !!self);
+    registration.attr("hidden", !entered || !!self);
     lobby.attr("hidden", !self || started || ended);
     root.attr("data-playing", started);
     game.setActive(started, online);
@@ -179,7 +195,13 @@ export function multiplayerScreen({
       );
       chatLocation = destination;
     }
-    if (!currentId) game.reset();
+    if (!currentId || ended || !latest.match) game.reset();
+    const scene = ended ? "results" : started ? "match" : self ? "lobby" : "menu";
+    audio.scene(scene);
+    if (ended && latest.result && soundedResult !== latest.result.matchId) {
+      soundedResult = latest.result.matchId;
+      if (!latest.result.draw) audio.play(latest.result.winnerId === currentId ? "victory" : "defeat");
+    }
     count.text(`${latest.playerCount} / 4 PLAYERS`);
     joinNotice.text(
       latest.match
@@ -265,13 +287,16 @@ export function multiplayerScreen({
       game.inputRejected();
     },
     update(value, id) {
+      const joined = online && id && latest && value.players.some(p => !latest.players.some(old => old.id === p.id));
       latest = value;
       currentId = id;
       offset = value.serverTime - Date.now();
       render();
+      if (joined && !latest.match) audio.play("join");
     },
     setOnline(value) {
       online = value;
+      reconnect.attr("disabled",value);
       render();
     },
     refreshTime,

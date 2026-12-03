@@ -62,9 +62,10 @@ export function createTimeline(delay = 80) {
     const t = span > 0 ? Math.max(0, Math.min(1, (time - a.serverTime) / span)) : 1;
     return b.players.map(player => {
       const previous = a.players.find(p => p.id === player.id) ?? player;
+      if (previous.x === player.x && previous.y === player.y) return player;
       return { ...player, x: previous.x + (player.x - previous.x) * t,
         y: previous.y + (player.y - previous.y) * t };
     });
   }
-  return { reset, push, sample, diagnostics: () => ({ ...stats, playbackTime: playback, buffered: frames?.length ?? 0 }) };
+  return { reset, push, sample, clear() { frames = offsets = undefined; }, diagnostics: () => ({ ...stats, playbackTime: playback, buffered: frames?.length ?? 0 }) };
 }

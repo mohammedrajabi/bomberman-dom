@@ -56,13 +56,9 @@ export function resultsScreen(send) {
       if (!result) return;
       if (matchId !== result.matchId) {
         matchId = result.matchId;
-        outcome.text(
-          result.draw
-            ? "DRAW"
-            : result.winnerId === selfId
-              ? "VICTORY"
-              : "DEFEAT",
-        );
+        const label = result.draw ? "draw" : result.winnerId === selfId ? "victory" : "defeat";
+        root.attr("data-outcome", label);
+        outcome.text(label.toUpperCase());
         winner.clear();
         standings.clear();
         const champion = result.standings.find(
@@ -80,6 +76,7 @@ export function resultsScreen(send) {
           standings.child(
             element("tr")
               .attr("data-self", player.id === selfId)
+              .attr("data-winner",player.id === result.winnerId)
               .children(
                 element("td").text(player.rank),
                 element("td").text(

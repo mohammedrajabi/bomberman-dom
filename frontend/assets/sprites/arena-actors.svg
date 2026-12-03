@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 96" shape-rendering="crispEdges">
+  <!-- Rows are the six original skins. Each direction has a neutral pose and two strides. -->
+  <defs>
+    <g id="front"><path fill="#151b2d" d="M2 3h8v6H9v5H3V9H2z"/><path fill="currentColor" d="M3 4h6v4H3zM3 10h6v3H3z"/><path fill="var(--trim)" d="M4 9h4v1H4z"/><path fill="#ecf4eb" d="M3 5h6v3H3z"/><path fill="#151b2d" d="M4 6h1v2H4zm3 0h1v2H7z"/></g>
+    <g id="back"><path fill="#151b2d" d="M2 3h8v6H9v5H3V9H2z"/><path fill="currentColor" d="M3 4h6v4H3zM3 10h6v3H3z"/><path fill="var(--trim)" d="M4 9h4v1H4z"/><path fill="var(--trim)" d="M3 7h6v1H3zM4 10h4v2H4z"/></g>
+    <g id="right"><path fill="#151b2d" d="M2 3h8v6H9v5H3V9H2z"/><path fill="currentColor" d="M3 4h6v4H3zM3 10h6v3H3z"/><path fill="var(--trim)" d="M4 9h4v1H4z"/><path fill="#ecf4eb" d="M7 5h3v3H7z"/><path fill="#151b2d" d="M8 6h1v2H8z"/></g>
+    <g id="left"><path fill="#151b2d" d="M2 3h8v6H9v5H3V9H2z"/><path fill="currentColor" d="M3 4h6v4H3zM3 10h6v3H3z"/><path fill="var(--trim)" d="M4 9h4v1H4z"/><path fill="#ecf4eb" d="M2 5h3v3H2z"/><path fill="#151b2d" d="M3 6h1v2H3z"/></g>
+    <g id="stride0"><path fill="currentColor" d="M1 10h2v2H1zm8 0h2v2H9z"/><rect x="2" y="13" width="3" height="2" fill="var(--trim)"/><rect x="7" y="13" width="3" height="2" fill="var(--trim)"/></g>
+    <g id="stride1"><path fill="currentColor" d="M1 9h2v2H1zm8 2h2v2H9z"/><rect x="2" y="12" width="3" height="2" fill="var(--trim)"/><rect x="7" y="14" width="3" height="2" fill="var(--trim)"/></g>
+    <g id="stride2"><path fill="currentColor" d="M1 11h2v2H1zm8 -2h2v2H9z"/><rect x="2" y="14" width="3" height="2" fill="var(--trim)"/><rect x="7" y="12" width="3" height="2" fill="var(--trim)"/></g>
+    <g id="poses">
+      <g transform="translate(0)"><use href="#front"/><use href="#stride0"/></g>
+      <g transform="translate(12)"><use href="#front"/><use href="#stride1"/></g>
+      <g transform="translate(24)"><use href="#front"/><use href="#stride2"/></g>
+      <g transform="translate(36)"><use href="#back"/><use href="#stride0"/></g>
+      <g transform="translate(48)"><use href="#back"/><use href="#stride1"/></g>
+      <g transform="translate(60)"><use href="#back"/><use href="#stride2"/></g>
+      <g transform="translate(72)"><use href="#right"/><use href="#stride0"/></g>
+      <g transform="translate(84)"><use href="#right"/><use href="#stride1"/></g>
+      <g transform="translate(96)"><use href="#right"/><use href="#stride2"/></g>
+      <g transform="translate(108)"><use href="#left"/><use href="#stride0"/></g>
+      <g transform="translate(120)"><use href="#left"/><use href="#stride1"/></g>
+      <g transform="translate(132)"><use href="#left"/><use href="#stride2"/></g>
+    </g>
+    <pattern id="crest0" patternUnits="userSpaceOnUse" width="12" height="16"><path fill="#ffd273" d="M5 0h2v3H5z"/></pattern>
+    <pattern id="crest1" patternUnits="userSpaceOnUse" width="12" height="16"><path fill="#ecf7ff" d="M2 2h8v2H2z"/></pattern>
+    <pattern id="crest2" patternUnits="userSpaceOnUse" width="12" height="16"><path fill="#e3fb9e" d="M3 0h2v4H3zM7 1h2v3H7z"/></pattern>
+    <pattern id="crest3" patternUnits="userSpaceOnUse" width="12" height="16"><path fill="#fff4b8" d="M5 0h3L6 2h1L4 5l1-3H4z"/></pattern>
+    <pattern id="crest4" patternUnits="userSpaceOnUse" width="12" height="16"><path fill="#f1d5ff" d="M2 1h2v2h4V1h2v4H2z"/></pattern>
+    <pattern id="crest5" patternUnits="userSpaceOnUse" width="12" height="16"><path fill="#ffe5f4" d="M2 1h3v3H2zM7 1h3v3H7z"/></pattern>
+  </defs>
+  <g transform="translate(0 0)" style="color:#ff6969;--trim:#ffd273"><use href="#poses"/><rect width="144" height="16" fill="url(#crest0)"/></g>
+  <g transform="translate(0 16)" style="color:#65b8ff;--trim:#ecf7ff"><use href="#poses"/><rect width="144" height="16" fill="url(#crest1)"/></g>
+  <g transform="translate(0 32)" style="color:#8ad66d;--trim:#e3fb9e"><use href="#poses"/><rect width="144" height="16" fill="url(#crest2)"/></g>
+  <g transform="translate(0 48)" style="color:#ffcf55;--trim:#fff4b8"><use href="#poses"/><rect width="144" height="16" fill="url(#crest3)"/></g>
+  <g transform="translate(0 64)" style="color:#bb8cff;--trim:#f1d5ff"><use href="#poses"/><rect width="144" height="16" fill="url(#crest4)"/></g>
+  <g transform="translate(0 80)" style="color:#ff92c6;--trim:#ffe5f4"><use href="#poses"/><rect width="144" height="16" fill="url(#crest5)"/></g>
+</svg>

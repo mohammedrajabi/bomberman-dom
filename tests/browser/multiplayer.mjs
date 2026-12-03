@@ -1,0 +1,314 @@
+import assert from "node:assert/strict";
+import { setTimeout as delay } from "node:timers/promises";
+import { openBrowser } from "./chrome.mjs";
+import { readFileSync } from "node:fs";
+
+const browser = await openBrowser();
+const errors = [];
+browser.listeners.add((msg) => {
+  if (msg.method === "Runtime.exceptionThrown")
+    errors.push(msg.params.exceptionDetails.exception?.description);
+});
+async function until(page, condition, ms = 6000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (await page.evaluate(condition)) return;
+    await delay(80);
+  }
+  throw Error(
+    "Timed out waiting for " +
+      condition +
+      " · " +
+      (await page.evaluate("document.body.innerText.slice(0,500)")),
+  );
+}
+function button(page, text) {
+  return page.evaluate(
+    '[...document.querySelectorAll("button")].find(b=>b.textContent===' +
+      JSON.stringify(text) +
+      " && b.offsetWidth && !b.disabled)?.click()",
+  );
+}
+async function key(page, key, down = true) {
+  await page.evaluate(
+    "window.dispatchEvent(new KeyboardEvent(" +
+      JSON.stringify(down ? "keydown" : "keyup") +
+      ",{key:" +
+      JSON.stringify(key) +
+      ",bubbles:true,cancelable:true}))",
+  );
+}
+const instrumentation = `
+window.qa={frames:new Set(), loops:new Set(), loopStarts:0, starts:0, sends:0, events:{}, sockets:0, networkMs:[]};
+const NativeSocket=window.WebSocket;
+window.WebSocket=class extends NativeSocket {
+  constructor(...args) { super(...args); qa.socket=this;qa.sockets++;
+    this.addEventListener("message", e=>{
+      const {type,payload}=JSON.parse(e.data);
+      if(type==="game.started") {qa.starts++;qa.match=payload;qa.snapshot=payload}
+      if(type==="game.snapshot") qa.snapshot=payload;
+      if(type==="game.event") qa.events[payload.event]=(qa.events[payload.event]??0)+1;
+    });
+  }
+  send(raw){ if(JSON.parse(raw).type.startsWith("game.")) qa.sends++;return super.send(raw); }
+  set onmessage(fn) { super.onmessage=fn && ((e)=>{
+    const start=performance.now();fn.call(this,e);
+    if(qa.networkMs.length<4096) qa.networkMs.push(performance.now()-start);
+  }); }
+};
+const raf=requestAnimationFrame.bind(window), cancel=cancelAnimationFrame.bind(window);
+qa.intervals=[]; let previous;
+document.addEventListener("visibilitychange",()=>{previous=undefined});
+window.requestAnimationFrame=fn=>{
+  const id=raf(t=>{
+    if(qa.frames.delete(id) && !document.hidden){
+      if(previous!==undefined) qa.intervals.push(t-previous);
+      previous=t;
+    }
+    fn(t);
+  });
+  if(fn.name==="render") qa.frames.add(id);
+  return id;
+};
+window.cancelAnimationFrame=id=>{if(qa.frames.delete(id)) previous=undefined;cancel(id)};
+for(const method of ["start","stop"]){
+  const native=AudioBufferSourceNode.prototype[method];
+  AudioBufferSourceNode.prototype[method]=function(...args){
+    if(this.loop){
+      if(method==="start"){qa.loops.add(this);qa.loopStarts++;}
+      else qa.loops.delete(this);
+    }
+    return native.apply(this,args);
+  };
+}`;
+try {
+  const pages = [];
+  for (let i = 0; i < 4; i++) {
+    const p = await browser.page();
+    pages.push(p);
+    await p.command("Runtime.enable");
+    await p.command("Page.addScriptToEvaluateOnNewDocument", {
+      source: instrumentation,
+    });
+    await p.navigate(process.argv[2]);
+    await until(p, 'document.body.innerText.includes("Connected")');
+    assert.equal(await p.evaluate("qa.loopStarts"), 0);
+    await p.command("Page.bringToFront");
+    const point = await p.evaluate(
+      '(()=>{const r=document.querySelector(".cabinet button").getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()',
+    );
+    await p.command("Input.dispatchMouseEvent", {
+      type: "mousePressed",
+      button: "left",
+      clickCount: 1,
+      ...point,
+    });
+    await p.command("Input.dispatchMouseEvent", {
+      type: "mouseReleased",
+      button: "left",
+      clickCount: 1,
+      ...point,
+    });
+    await until(p, "qa.loopStarts >= 1");
+    await p.evaluate(
+      'document.querySelector("#join-nickname").value="Runner' +
+        i +
+        '";document.querySelectorAll(".registration .skin-card")[' +
+        i +
+        '].click();document.querySelector(".registration form").requestSubmit()',
+    );
+    await until(p, '!document.querySelector(".lobby-grid").hidden');
+    if (i === 0) await button(p, "Forest");
+  }
+  const [a, b, c, d] = pages;
+  await a.evaluate(
+    'const input=document.querySelector("#chat-message");input.value="East wall";input.form.requestSubmit();input.blur()',
+  );
+  await Promise.all(
+    pages.map((p) =>
+      until(
+        p,
+        'document.querySelector(".chat-log").textContent.includes("East wall")',
+      ),
+    ),
+  );
+  const samples = [];
+  for (let round = 1; round <= 2; round++) {
+    await Promise.all(
+      pages.map((p) =>
+        until(
+          p,
+          "qa.starts >= " +
+            round +
+            ' && document.querySelector(".multiplayer").dataset.playing==="true" && qa.frames.size===1',
+          35000,
+        ),
+      ),
+    );
+    const match = await a.evaluate("qa.match.id");
+    for (const p of pages) {
+      await p.command("Page.bringToFront");
+      await until(p, "qa.loops.size===1");
+      assert.equal(await p.evaluate("qa.match.id"), match);
+      assert.equal(await p.evaluate("qa.match.mapId"), "forest");
+    }
+    const self = await a.evaluate(
+      'document.querySelector(".game-actor[data-self=true]").dataset.playerId',
+    );
+    for (const [width, height] of [
+      [1024, 768],
+      [1366, 768],
+      [1280, 720],
+    ]) {
+      await a.command("Emulation.setDeviceMetricsOverride", {
+        width,
+        height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+      assert.ok(
+        await a.evaluate(
+          '[".game-arena",".game-controls","#chat-message"].every(s=>{const r=document.querySelector(s).getBoundingClientRect();return r.width>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1})',
+        ),
+        "Game fits " + width + "x" + height,
+      );
+    }
+    const xpos =
+      "qa.snapshot.players.find(p=>p.id===" + JSON.stringify(self) + ").x";
+    const original = await a.evaluate(xpos);
+    const inward=["d","a","a","d"];
+    await Promise.all(pages.map((p,i)=>key(p,inward[i])));
+    await delay(220);
+    await Promise.all(pages.map((p,i)=>key(p,inward[i],false)));
+    await until(b, xpos + " > " + (original + 0.1));
+    await until(d,'qa.snapshot.players.every(p=>Math.abs(p.x-qa.match.players.find(start=>start.id===p.id).x)>.1)');
+    if (round === 1) {
+      const before = await a.evaluate("qa.sends");
+      await a.evaluate('qa.socket.close(4000,"QA disconnect")');
+      await until(
+        a,
+        'document.querySelector(".game-layout").dataset.online==="false"',
+      );
+      await key(a, " ");
+      await key(a, " ", false);
+      assert.equal(await a.evaluate("qa.sends"), before);
+      assert.equal(await a.evaluate("qa.frames.size"), 0);
+      await until(
+        a,
+        'qa.starts===2 && qa.frames.size===1 && document.body.innerText.includes("Reconnected")',
+      );
+      assert.equal(
+        await a.evaluate(
+          'document.querySelector(".game-actor[data-self=true]").dataset.playerId',
+        ),
+        self,
+      );
+      assert.equal(await a.evaluate("qa.match.id"), match);
+      assert.equal(await a.evaluate("qa.sockets"), 2);
+    }
+    // Let three participants take their own three hits. Stagger their final
+    // bombs so the first eliminated client spends time spectating live play.
+    for (let wave = 0; wave < 3; wave++) {
+      const group = wave === 2 ? [a] : [a, b, c];
+      for (const p of group) {
+        await key(p, " ");
+        await key(p, " ", false);
+      }
+      await until(d, 'document.querySelector(".combat-bomb")');
+      const remaining = 2 - wave;
+      for (const p of group)
+        await until(
+          p,
+          'qa.snapshot.players.find(p=>p.id===document.querySelector(".game-actor[data-self=true]").dataset.playerId).lives===' +
+            remaining,
+        );
+    }
+    await until(a, '!document.querySelector(".spectator-notice").hidden');
+    const tick = await a.evaluate("qa.snapshot.tick");
+    await until(a, "qa.snapshot.tick > " + tick);
+    for (const p of [b, c]) {
+      await key(p, " ");
+      await key(p, " ", false);
+    }
+    for (const p of pages) {
+      await p.command("Page.bringToFront");
+      await until(p, '!document.querySelector(".results-layout").hidden');
+      assert.equal(
+        await p.evaluate(
+          'document.querySelector(".results-layout h1").textContent',
+        ),
+        p === d ? "VICTORY" : "DEFEAT",
+      );
+      assert.equal(await p.evaluate("qa.frames.size"), 0);
+      await until(p, "qa.loops.size===1");
+      assert.equal(
+        await p.evaluate(
+          'document.querySelectorAll(".standings tbody tr").length',
+        ),
+        4,
+      );
+    }
+    for (const p of pages) await button(p, "Return to lobby");
+    await until(a, '!document.querySelector(".lobby-grid").hidden');
+    assert.equal(
+      await a.evaluate(
+        'document.querySelectorAll(".game-actor,.arena-tile,.combat-flame").length',
+      ),
+      0,
+    );
+    await a.command("HeapProfiler.collectGarbage");
+    const heap = await a.command("Runtime.getHeapUsage");
+    samples.push({
+      round,
+      heapMB: +(heap.usedSize / 1048576).toFixed(2),
+      ...(await a.command("Memory.getDOMCounters")),
+    });
+  }
+  assert.deepEqual(errors, []);
+  console.log("Foreground gameplay frames",await d.evaluate(`(()=>{
+    const times=qa.intervals.sort((a,b)=>a-b),n=times.length;
+    return {frames:n,fps:+(n*1000/times.reduce((a,b)=>a+b,0)).toFixed(1),
+      median:times[Math.floor(n*.5)],p95:times[Math.floor(n*.95)],slowPct:+(100*times.filter(x=>x>25).length/n).toFixed(1)};
+  })()`));
+  assert.equal(samples[1].jsEventListeners, samples[0].jsEventListeners);
+  assert.ok(samples[1].nodes < samples[0].nodes + 64, "retained round DOM");
+  console.log(
+    "App WebSocket message handling (ms)",
+    await a.evaluate(
+      "(()=>{const a=qa.networkMs.sort((a,b)=>a-b);return {messages:a.length,median:a[Math.floor(a.length/2)],p95:a[Math.floor(a.length*.95)]}})()",
+    ),
+  );
+  console.log(
+    "Four Chrome clients passed two rounds, automatic resume, spectator, chat, audio and cleanup.",
+    JSON.stringify(samples),
+  );
+  // Each client independently renders the same Go-generated block drop and collection.
+  const replay = readFileSync(0, "utf8")
+    .trim()
+    .split(/\r?\n/)
+    .map((s) => JSON.parse(s));
+  assert.equal(replay[1].powerups.length, 1);
+  assert.equal(replay[2].powerups.length, 0);
+  for (const [index, p] of [a, b].entries()) {
+    const hud = await p.evaluate(`(async()=>{
+      const {gameScreen}=await import("/src/screens/game.js");
+      const [start,drop,pickup]=${JSON.stringify(replay)};
+      const screen=gameScreen({send:()=>true,onLeave:()=>{}});
+      screen.root.mount(document.body);screen.start(start,start.players[${index}].id);
+      screen.setActive(true,true);screen.snapshot(drop);
+      if(screen.root.node.querySelectorAll("[data-item-id]").length!==1) throw Error("Missing dropped item");
+      screen.snapshot(pickup);
+      if(screen.root.node.querySelector("[data-item-id]")) throw Error("Pickup retained");
+      const hud=screen.root.node.querySelector(".upgrade-count").textContent;
+      screen.reset();screen.root.remove();return hud;
+    })()`);
+    const player = replay[2].players[0];
+    assert.equal(
+      hud,
+      `💣${player.bombCapacity}/5 🔥${player.flameRange}/6 ⚡${player.speed}/5`,
+    );
+  }
+  console.log("Two Chrome clients synchronized a seeded Go power-up replay.");
+} finally {
+  await browser.close();
+}

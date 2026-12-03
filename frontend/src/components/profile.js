@@ -10,6 +10,16 @@ export function profileForm({ editing = false, onSubmit }) {
     .attr("autocomplete", "off")
     .attr("required", true);
   const picker = skinPicker(() => {});
+  const hint = element("p").class("field-error").attr("id",inputId+"-hint").attr("role","status");
+  nickname.attr("aria-describedby", inputId+"-hint");
+  function validate() {
+    const name = nickname.node.value.trim();
+    const valid = [...name].length >= 2 && [...name].length <= 16 && !/\p{Cc}/u.test(name);
+    nickname.attr("aria-invalid", !valid);
+    hint.text(valid ? "" : "Use 2–16 characters. Spaces at the ends are ignored.");
+    return valid;
+  }
+  nickname.on("input",validate);
   const submit = element("button")
     .attr("type", "submit")
     .class("primary")
@@ -19,18 +29,22 @@ export function profileForm({ editing = false, onSubmit }) {
     .children(
       element("label").attr("for", inputId).text("Nickname · 2–16 characters"),
       nickname,
+      hint,
       element("p").class("field-label").text("Choose your character"),
       picker.root,
       submit,
     )
     .on("submit", (event) => {
       event.preventDefault();
+      if (!validate()) { nickname.focus(); return; }
       onSubmit({ nickname: nickname.node.value, skinId: picker.get() });
     });
   return {
     root,
+    focus: () => nickname.focus(),
     setProfile(player) {
       nickname.value(player.nickname);
+      validate();
       picker.select(player.skinId);
     },
     update(players, selfId, locked) {

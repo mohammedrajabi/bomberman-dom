@@ -32,7 +32,7 @@ func (p *testPeer) Send(event string, value any) {
 	}
 	p.events = append(p.events, recorded{event, data})
 }
-func (p *testPeer) Close() { p.mu.Lock(); defer p.mu.Unlock(); p.closed = true }
+func (p *testPeer) Replaced() { p.mu.Lock(); defer p.mu.Unlock(); p.closed = true }
 func (p *testPeer) last(t *testing.T, event string) json.RawMessage {
 	t.Helper()
 	p.mu.Lock()

@@ -72,3 +72,37 @@
   .game-controls .eyebrow { display: none; }
   .actor-name { display: none; }
 }
+
+/* Each row is one original skin; each facing has neutral and two stride frames. */
+.game-actor .actor-sprite {
+  --row: 0%;
+  --facing: 0;
+  width: calc(var(--tile) * .72);
+  height: calc(var(--tile) * .96);
+  background: url("../assets/sprites/arena-actors.svg") no-repeat;
+  background-size: 1200% 600%;
+  background-position: calc(var(--facing) * 100% / 11) var(--row);
+  filter: none;
+  transform:translateY(0);
+  transform-origin: 50% 90%;
+}
+.actor-sprite[data-skin="blue"] { --row:20%; }
+.actor-sprite[data-skin="green"] { --row:40%; }
+.actor-sprite[data-skin="yellow"] { --row:60%; }
+.actor-sprite[data-skin="purple"] { --row:80%; }
+.actor-sprite[data-skin="pink"] { --row:100%; }
+.game-actor[data-direction="up"] .actor-sprite { --facing:3; }
+.game-actor[data-direction="right"] .actor-sprite { --facing:6; }
+.game-actor[data-direction="left"] .actor-sprite { --facing:9; }
+@media (prefers-reduced-motion:no-preference) {
+  .game-actor[data-pose="breathe"] .actor-sprite { transform:translateY(-1px); }
+  .game-actor[data-pose="step-a"] .actor-sprite { background-position-x:calc((var(--facing) + 1) * 100% / 11); }
+  .game-actor[data-pose="step-b"] .actor-sprite { background-position-x:calc((var(--facing) + 2) * 100% / 11); }
+}
+.game-hud article { background:#191f39; border-radius:2px; }
+.game-hud strong { max-width:16ch; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.game-hud .life-count { font-weight:700; }
+.game-layout[data-online="false"] .game-controls { color:#ffce63; }
+@media (prefers-reduced-motion:reduce) {
+  .game-actor .actor-sprite { animation:none; }
+}

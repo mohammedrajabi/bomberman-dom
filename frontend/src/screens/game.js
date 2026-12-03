@@ -1,11 +1,11 @@
-import { element } from "../../framework/index.js";
+import { element, state } from "../../framework/index.js";
 import { character } from "../components/characters.js";
 import { createKeyboardController } from "../game/keyboard.js";
 import { createTimeline } from "../game/interpolation.js";
 import { createPredictor } from "../game/prediction.js";
 import { combatRenderer } from "../game/combat.js";
 
-export function gameScreen({ send, onLeave }) {
+export function gameScreen({ send, onLeave, sound = () => {} }) {
   const hud = element("div")
     .class("game-hud")
     .attr("aria-label", "Match players");
@@ -26,6 +26,8 @@ export function gameScreen({ send, onLeave }) {
     .attr("role", "status")
     .attr("hidden", true);
   const title = element("span").class("eyebrow");
+  const controlHint = state("");
+  const controls = element("span").bindText(controlHint);
   const sidebar = element("aside").class("game-sidebar");
   const root = element("section")
     .class("game-layout")
@@ -41,7 +43,7 @@ export function gameScreen({ send, onLeave }) {
             .class("game-controls")
             .children(
               title,
-              element("span").text("WASD / arrows · Space: bomb"),
+              controls,
               element("button")
                 .attr("type", "button")
                 .class("secondary compact")
@@ -73,29 +75,53 @@ export function gameScreen({ send, onLeave }) {
   let lastState = -1;
   let limits;
   let spectatorText;
+  let confirmed;
+  let liveDisplay;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let still = reducedMotion.matches;
+  function motionPreference(event) { still = event.matches; }
+  function pulse(label) {
+    if (!reducedMotion.matches) label.node.animate(
+      [{opacity:.5}, {opacity:1}], {duration:240, easing:"ease-out"});
+  }
 
-  function render(now) {
-    const local = prediction.sample(now);
-    for (const remote of timeline.sample(now)) {
+  function draw(players, local, now) {
+    const animatePose = now !== undefined && !still;
+    for (const remote of players) {
       const player = remote.id === selfId && local ? local : remote;
       const row = rows.get(player.id);
       if (!row) continue;
-      const transform = `translate3d(calc(${player.x.toFixed(4)} * var(--tile)), calc(${player.y.toFixed(4)} * var(--tile)), 0) translate(-50%, -50%)`;
-      if (row.transform !== transform) {
+      // Change sprite frames only at pixel-animation cadence. The outer actor
+      // can still move at display refresh rate without repainting its costume.
+      let pose = "rest";
+      if (animatePose && player.connected && !player.eliminated && !player.respawning) {
+        const phase = now + row.phase;
+        if (player.moving) pose = Math.floor(phase / 145) % 2 ? "step-a" : "step-b";
+        else if (phase % 1800 < 180) pose = "breathe";
+      }
+      if (row.pose !== pose) {
+        row.pose = pose;
+        row.actor.attr("data-pose", pose);
+      }
+      if (row.x !== player.x || row.y !== player.y) {
+        // An actor is exactly one tile. Percent translation stays correct on resize.
+        const transform = `translate3d(${(player.x * 100 - 50).toFixed(2)}%, ${(player.y * 100 - 50).toFixed(2)}%, 0)`;
         row.actor.attr("style", `transform: ${transform}`);
-        row.transform = transform;
+        row.x = player.x; row.y = player.y;
       }
-      const flags = `${player.connected}/${player.permanentlyDisconnected}/${player.direction}/${player.moving}`;
-      if (row.flags !== flags) {
-        row.actor
-          .attr("data-direction", player.direction)
-          .attr("data-moving", player.moving)
-          .attr("data-connected", player.connected)
-          .attr("data-permanent", player.permanentlyDisconnected);
-        row.flags = flags;
+      const facing = player.moving && player.travelDirection ? player.travelDirection : player.direction;
+      if (row.direction !== facing) {
+        row.direction = facing;
+        row.actor.attr("data-direction", row.direction);
       }
-      const connection = `${player.connected}/${player.permanentlyDisconnected}`;
-      if (row.connection !== connection) {
+      if (row.moving !== player.moving) {
+        row.moving = player.moving;
+        row.actor.attr("data-moving", row.moving);
+      }
+      if (row.connected !== player.connected || row.permanent !== player.permanentlyDisconnected) {
+        row.connected = player.connected;
+        row.permanent = player.permanentlyDisconnected;
+        row.actor.attr("data-connected", row.connected).attr("data-permanent", !!row.permanent);
         row.status.text(
           player.permanentlyDisconnected
             ? "Left match"
@@ -103,9 +129,11 @@ export function gameScreen({ send, onLeave }) {
               ? "Connected"
               : "Reconnecting…",
         );
-        row.connection = connection;
       }
     }
+  }
+  function render(now) {
+    draw(timeline.sample(now), prediction.sample(now), now);
     // Read-only QA diagnostics in the DOM; no production FPS counter is shown.
     if (previousFrame !== undefined) intervals.push(now - previousFrame);
     previousFrame = now;
@@ -131,15 +159,24 @@ export function gameScreen({ send, onLeave }) {
 
   function reconcile() {
     const animate = visible && online && ready && !ended;
+    if (liveDisplay !== animate) {
+      liveDisplay = animate;
+      root.attr("data-online", animate);
+    }
+    controlHint.set(!online || !ready ? "Controls paused · awaiting connection" :
+      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : "WASD / arrows · Space: bomb");
     const active = animate && !eliminated;
     if (animate && !running) {
       running = true;
+      still = reducedMotion.matches;
+      reducedMotion.addEventListener("change", motionPreference);
       previousFrame = undefined;
       measuredAt = undefined;
       intervals = [];
       frameId = requestAnimationFrame(render);
     } else if (!animate && running) {
       running = false;
+      reducedMotion.removeEventListener("change", motionPreference);
       cancelAnimationFrame(frameId);
     }
     if (active && !keyboard) {
@@ -157,6 +194,7 @@ export function gameScreen({ send, onLeave }) {
   }
 
   function applyCombat(data) {
+    confirmed = data.players;
     combat.snapshot(data);
     ended = data.status === "ended";
     const self = data.players.find((p) => p.id === selfId);
@@ -182,15 +220,18 @@ export function gameScreen({ send, onLeave }) {
         const values = [player.bombCapacity, player.flameRange, player.speed];
         const key = values.join("/");
         if (row.upgradeKey !== key) {
+          if (row.upgradeKey !== undefined) pulse(row.upgrades);
           row.upgrades.text(`💣${values[0]}/${limits.bomb} 🔥${values[1]}/${limits.flame} ⚡${values[2]}/${limits.speed}`);
           row.upgrades.attr("aria-label", `Bomb capacity ${values[0]} of ${limits.bomb}, flame range ${values[1]} of ${limits.flame}, speed ${values[2]} of ${limits.speed} tiles per second`);
           row.upgradeKey = key;
         }
       }
       if (row.combat !== flags) {
+        if (row.lifeCount > player.lives) pulse(row.lives);
+        row.lifeCount = player.lives;
         row.actor
           .attr("data-respawning", !!player.respawning)
-          .attr("data-eliminated", player.eliminated)
+          .attr("data-eliminated", !!player.eliminated)
           .attr("data-invincible", player.invincibleUntil > data.serverTime);
         row.lives.text(
           player.respawning ? "Awaiting safe spawn" : player.eliminated ? "Eliminated" : `Lives: ${player.lives} / 3`,
@@ -228,7 +269,7 @@ export function gameScreen({ send, onLeave }) {
             .attr("data-player-id", player.id)
             .attr("data-self", player.id === selfId)
             .children(
-              character(player.skinId),
+              element("span").class("character actor-sprite").attr("data-skin",player.skinId).attr("aria-hidden",true),
               element("span").class("actor-name").text(player.nickname),
             );
           const status = element("span").class("muted");
@@ -248,7 +289,7 @@ export function gameScreen({ send, onLeave }) {
               ),
           );
           actors.child(actor);
-          rows.set(player.id, { actor, status, lives, upgrades });
+          rows.set(player.id, { actor, status, lives, upgrades, phase: rows.size * 137 });
         }
       }
       timeline.reset(data, performance.now());
@@ -256,6 +297,7 @@ export function gameScreen({ send, onLeave }) {
       lastState = data.stateSequence ?? data.tick;
       combat.start(data.id, tileNodes, data.arena.tiles, data.eventSequence);
       ready = true;
+      draw(data.players);
       applyCombat(data);
     },
     snapshot(data) {
@@ -267,13 +309,15 @@ export function gameScreen({ send, onLeave }) {
       applyCombat(data);
     },
     event(data) {
-      if (ready) combat.event(data);
+      if (ready && combat.event(data)) sound(data.event);
     },
     inputRejected() {
       prediction.rejected();
       keyboard?.stop();
     },
     setActive(value, connected) {
+      if (visible && !value) combat.clear();
+      if (visible && ready && !connected && confirmed) draw(confirmed);
       visible = value;
       online = connected;
       if (!connected) {
@@ -281,15 +325,20 @@ export function gameScreen({ send, onLeave }) {
         prediction.clear();
       }
       root.attr("hidden", !visible);
-      root.attr("data-online", connected);
-      if (!visible) combat.clear();
       reconcile();
     },
     reset() {
+      if (!matchId) return;
       visible = false;
       ready = false;
       reconcile();
       matchId = undefined;
+      confirmed = undefined;
+      timeline.clear();
+      combat.release();
+      rows.clear();
+      tileNodes = [];
+      hud.clear(); actors.clear(); tiles.clear();
       prediction.clear();
       root.attr("hidden", true);
     },
