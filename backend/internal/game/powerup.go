@@ -70,7 +70,7 @@ func (g *Game) collectItems(now time.Time) {
 		var collector *Player
 		if now.UnixMilli() >= item.ActiveAt {
 			for _, p := range g.players {
-				if p.Connected && !p.PermanentlyDisconnected && !p.Eliminated && int(p.X) == item.X && int(p.Y) == item.Y {
+				if p.Connected && !p.PermanentlyDisconnected && !p.Respawning && !p.Eliminated && int(p.X) == item.X && int(p.Y) == item.Y {
 					collector = p
 					break
 				}

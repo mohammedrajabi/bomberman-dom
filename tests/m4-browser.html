@@ -40,6 +40,18 @@ function verify(){
   state.flames.push({id:"f"+i,tiles:Array.from({length:6},(_,j)=>({x:2+i*3,y:7-j}))});
  }
  screen.snapshot({...state,stateSequence:++state.stateSequence});
+ // The test bomb centers are three columns apart. Their warnings overlap.
+ state.bombs[0].reach=[0,1,0,2];
+ state.bombs[1].reach=[0,0,2,0];
+ screen.snapshot({...state,stateSequence:++state.stateSequence});
+ const tile=(x,y)=>arena.querySelectorAll(".arena-tile")[15*y+x];
+ const warns=(x,y)=>tile(x,y).classList.contains("blast-warning");
+ check(warns(2,8) && warns(4,7) && !warns(2,9),"projected cardinal rays");
+ const [first,second]=state.bombs;
+ screen.event({matchId:"test",sequence:++state.eventSequence,event:"bomb.exploded",data:{id:"chain-a",bombId:first.id,tiles:[]}});
+ check(!warns(2,8) && warns(4,7),"overlap removed too early");
+ screen.event({matchId:"test",sequence:++state.eventSequence,event:"bomb.exploded",data:{id:"chain-b",bombId:second.id,tiles:[]}});
+ check(!arena.querySelector(".blast-warning"),"detonated warnings retained");
  const hud=[...document.querySelectorAll(".upgrade-count")].map(n=>n.textContent);
  check(hud[0].includes("💣2/5") && hud[1].includes("🔥3/6") && hud[2].includes("⚡3.5/5"),"HUD identity mismatch");
  check(document.querySelector('[data-item-id="item5"]')===stable,"stable item rebuilt");

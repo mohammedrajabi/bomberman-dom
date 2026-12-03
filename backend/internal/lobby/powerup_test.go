@@ -48,7 +48,11 @@ func TestFourPlayerDropPickupAndResume(t *testing.T) {
 	if len(drop.Powerups) != 1 {
 		t.Fatal(drop.Powerups)
 	}
-	command(m, peers[0], "game.input", map[string]any{"sequence": 1, "moving": true, "direction": "right"}, start.Add(game.Step))
+	if drop.Players[0].X != 3.5 || drop.Players[0].Y != 1.5 || drop.Players[0].Lives != 2 {
+		t.Fatal("unexpected synchronized fallback spawn", drop.Players[0])
+	}
+	command(m, peers[0], "game.input", map[string]any{"sequence": 9, "lives": 3, "moving": true, "direction": "right"}, start.Add(game.Step))
+	command(m, peers[0], "game.input", map[string]any{"sequence": 1, "lives": 2, "moving": true, "direction": "left"}, start.Add(game.Step))
 	for n := 2; n <= 6; n++ {
 		m.Tick(start.Add(time.Duration(n) * game.Step))
 	}

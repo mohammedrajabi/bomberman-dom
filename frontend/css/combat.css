@@ -231,3 +231,13 @@
 @keyframes pickup-flash { to { transform: translateY(-40%) scale(1.15); opacity: 0; } }
 .game-hud .upgrade-count { font: 600 .7rem/1.35 system-ui, sans-serif; color: #e0e6ff; }
 @media (prefers-reduced-motion: reduce) { .arena-powerup::after { animation: none; } }
+
+.arena-tile.blast-warning { position: relative; }
+.blast-warning::after {
+  content: ""; position: absolute; inset: 2px; pointer-events: none;
+  background: rgb(255 97 31 / 19%); border: 1px dashed rgb(255 135 78 / 75%);
+}
+.game-actor[data-respawning="true"] { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .game-actor[data-invincible="true"] .character { opacity: .6; }
+}

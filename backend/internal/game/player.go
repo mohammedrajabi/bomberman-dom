@@ -10,6 +10,8 @@ type Identity struct {
 }
 
 type Player struct {
+	home       Point
+	Respawning bool `json:"respawning,omitempty"`
 	Identity
 	X                       float64    `json:"x"`
 	Y                       float64    `json:"y"`
@@ -39,7 +41,7 @@ type Player struct {
 
 func spawn(identity Identity, index int, now time.Time) *Player {
 	point := Spawns[index]
-	return &Player{Identity: identity, X: point.X, Y: point.Y, Direction: "down", InputDirection: "down", Speed: Speed, credits: 40, creditTime: now}
+	return &Player{home: point, Identity: identity, X: point.X, Y: point.Y, Direction: "down", InputDirection: "down", Speed: Speed, credits: 40, creditTime: now}
 }
 
 // SetConnection stops motion on disconnect/takeover and resets connection-local sequences.
@@ -54,6 +56,12 @@ func (g *Game) SetConnection(id string, connected, permanent bool) {
 			p.Sequence = 0
 		}
 	}
+}
+
+// CurrentLife identifies commands sent before an authoritative respawn.
+func (g *Game) CurrentLife(id string, lives int) bool {
+	p := g.find(id)
+	return p != nil && p.Lives == lives
 }
 
 func (g *Game) find(id string) *Player {

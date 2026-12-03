@@ -13,6 +13,14 @@ export function createTimeline(delay = 80) {
     const sequence = snapshot.stateSequence ?? snapshot.tick;
     if (!frames || snapshot.matchId !== matchId || sequence <= order ||
         (frames.length && snapshot.serverTime < frames.at(-1).serverTime)) return false;
+    // Replace buffered poses for this actor only at a life boundary.
+    const latest = frames.at(-1);
+    for (const player of snapshot.players) {
+      const old = latest?.players.find(p => p.id === player.id);
+      if (old && (old.lives !== player.lives || old.respawning !== player.respawning)) {
+        frames = frames.map(frame => ({ ...frame, players: frame.players.map(p => p.id === player.id ? player : p) }));
+      }
+    }
     order = sequence;
     stats.snapshots++;
     if (frames.length && snapshot.serverTime === frames.at(-1).serverTime) {

@@ -429,6 +429,7 @@ func (m *Manager) handleInput(peer Peer, raw json.RawMessage, now time.Time) {
 		return
 	}
 	var input struct {
+		Lives     *int    `json:"lives"`
 		MatchID   string  `json:"matchId"`
 		Sequence  *uint64 `json:"sequence"`
 		Direction string  `json:"direction"`
@@ -440,6 +441,9 @@ func (m *Manager) handleInput(peer Peer, raw json.RawMessage, now time.Time) {
 	}
 	if input.MatchID != "" && input.MatchID != m.game.ID {
 		failure(peer, "server.error", "wrong_match", "This input belongs to another match.")
+		return
+	}
+	if input.Lives != nil && !m.game.CurrentLife(p.ID, *input.Lives) {
 		return
 	}
 	if code, message := m.game.Input(p.ID, game.Input{Sequence: *input.Sequence, Direction: input.Direction, Moving: *input.Moving}, now); code != "" {
@@ -506,6 +510,7 @@ func (m *Manager) handleCombat(peer Peer, event string, raw json.RawMessage, now
 		return
 	}
 	var payload struct {
+		Lives   *int   `json:"lives"`
 		MatchID string `json:"matchId"`
 	}
 	if err := json.Unmarshal(raw, &payload); err != nil {
@@ -517,6 +522,9 @@ func (m *Manager) handleCombat(peer Peer, event string, raw json.RawMessage, now
 		return
 	}
 	if event == "game.bomb" {
+		if payload.Lives != nil && !m.game.CurrentLife(p.ID, *payload.Lives) {
+			return
+		}
 		if code, message := m.game.PlaceBomb(p.ID, now); code != "" {
 			failure(peer, "server.error", code, message)
 			return

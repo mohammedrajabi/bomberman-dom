@@ -10,7 +10,14 @@ type Statistics struct {
 
 func (g *Game) damagePlayers(now time.Time) {
 	for _, p := range g.players {
-		if p.Eliminated || p.PermanentlyDisconnected || now.UnixMilli() < p.InvincibleUntil {
+		if p.Eliminated || p.PermanentlyDisconnected {
+			continue
+		}
+		if p.Respawning {
+			g.tryRespawn(p, now)
+			continue
+		}
+		if now.UnixMilli() < p.InvincibleUntil {
 			continue
 		}
 		var source *Flame
@@ -36,7 +43,15 @@ func (g *Game) damagePlayers(now time.Time) {
 			RemainingLives  int    `json:"remainingLives"`
 			InvincibleUntil int64  `json:"invincibleUntil"`
 		}{p.ID, p.Lives, p.InvincibleUntil}, now)
-		if p.Lives == 0 {
+		if p.Lives > 0 {
+			p.Respawning = true
+			p.pending = nil
+			p.Held, p.inputMoving, p.Moving = false, false, false
+			p.Direction, p.InputDirection, p.TravelDirection = "down", "down", ""
+			p.ProcessedSequence = p.Sequence
+			p.InputReceivedAt = 0
+			g.tryRespawn(p, now)
+		} else {
 			g.eliminate(p, "explosion", now)
 			if owner := g.find(source.OwnerID); owner != nil && owner != p {
 				owner.Stats.Eliminations++

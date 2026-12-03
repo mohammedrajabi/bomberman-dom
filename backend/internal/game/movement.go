@@ -27,6 +27,9 @@ func (g *Game) Input(id string, input Input, now time.Time) (string, string) {
 	if p == nil || !p.Connected || p.PermanentlyDisconnected {
 		return "not_in_match", "You are not connected to the active match."
 	}
+	if p.Respawning {
+		return "respawning", "Waiting for a safe spawn."
+	}
 	if p.Eliminated {
 		return "spectator", "Spectators cannot move."
 	}
@@ -80,7 +83,7 @@ func (g *Game) Input(id string, input Input, now time.Time) (string, string) {
 func (g *Game) step(start, end time.Time) {
 	for _, p := range g.players {
 		p.Moving = false
-		if !p.Connected || p.PermanentlyDisconnected || p.Eliminated {
+		if !p.Connected || p.PermanentlyDisconnected || p.Eliminated || p.Respawning {
 			p.pending = nil
 			p.Held = false
 			continue

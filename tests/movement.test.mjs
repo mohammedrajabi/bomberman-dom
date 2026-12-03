@@ -169,3 +169,18 @@ test("destroyed blocks open prediction collision; completed matches stop replay"
   near(p.sample(1000).x,3.85);
   assert.equal(p.diagnostics().pending,0);
 });
+
+test("respawn discards unacknowledged motion and snaps buffered remote poses", () => {
+  const first=state(0,{lives:3});
+  const timeline=createTimeline(), predictor=createPredictor();
+  timeline.reset(first,0); predictor.reset(first,"0",0);
+  predictor.input({sequence:1,direction:"right",moving:true},0);
+  timeline.push(state(1,{x:3.65,lives:3}),50);
+  const spawn=state(2,{x:11.5,y:7.5,lives:2});
+  timeline.push(spawn,100); predictor.accept(spawn,100);
+  for(const time of [100,116,150,200]) {
+    near(timeline.sample(time)[0].x,11.5);
+    near(predictor.sample(time).x,11.5);
+  }
+  assert.equal(predictor.diagnostics().pending,0);
+});

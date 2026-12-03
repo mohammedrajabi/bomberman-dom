@@ -216,6 +216,7 @@ func TestDamageInvincibilityAndElimination(t *testing.T) {
 	if p.Lives != 2 || p.InvincibleUntil != epoch.Add(1250*time.Millisecond).UnixMilli() {
 		t.Fatal("first damage incorrect")
 	}
+	p.X, p.Y = 1.5, 1.5 // Re-enter the hazard after respawning.
 	g.damagePlayers(epoch.Add(1249 * time.Millisecond))
 	if p.Lives != 2 {
 		t.Fatal("invincibility ended early")
@@ -224,6 +225,7 @@ func TestDamageInvincibilityAndElimination(t *testing.T) {
 	if p.Lives != 1 {
 		t.Fatal("invincibility did not expire")
 	}
+	p.X, p.Y = 1.5, 1.5
 	g.damagePlayers(epoch.Add(2500 * time.Millisecond))
 	if !p.Eliminated || p.Lives != 0 || p.Moving || g.players[1].Stats.Eliminations != 1 {
 		t.Fatal("third hit did not eliminate")
@@ -271,11 +273,12 @@ func TestBombPlacedInExistingFlameChainsNextStep(t *testing.T) {
 	g := openGame()
 	g.flames = []Flame{{ID: "old", OwnerID: "1", Tiles: []Cell{{1, 1}}, ExpiresAt: epoch.Add(400 * time.Millisecond).UnixMilli()}}
 	place(t, g, "0", epoch)
+	if math.Abs(g.players[0].X-1.5) > epsilon {
+		t.Fatal("placement changed player position")
+	}
 	ticks(g, 1)
 	if len(g.bombs) != 0 || len(g.flames) != 2 {
 		t.Fatal("bomb ignored an active flame")
 	}
-	if math.Abs(g.players[0].X-1.5) > epsilon {
-		t.Fatal("placement changed player position")
-	}
+
 }

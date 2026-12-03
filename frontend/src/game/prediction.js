@@ -71,7 +71,9 @@ export function createPredictor() {
     const p = snapshot.players.find(player => player.id === id);
     if (!p || !Number.isFinite(p.speed) || p.speed <= 0 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
     const before = initial ? undefined : sample(now);
-    const changed = initial || revision !== snapshot.mapRevision || base?.speed !== p.speed ||
+    const respawn = base && (base.lives !== p.lives || base.respawning !== p.respawning);
+    if (respawn) { history = []; acknowledged = undefined; }
+    const changed = respawn || initial || revision !== snapshot.mapRevision || base?.speed !== p.speed ||
       base?.eliminated !== p.eliminated || base?.connected !== p.connected ||
       JSON.stringify(world?.bombs) !== JSON.stringify(snapshot.bombs ?? []);
     const edge = history.find(command => command.sequence === p.processedSequence) ??

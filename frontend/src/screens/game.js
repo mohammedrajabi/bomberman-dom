@@ -66,6 +66,8 @@ export function gameScreen({ send, onLeave }) {
   let intervals = [];
   let running = false;
   let eliminated = false;
+  let localLives;
+  let awaitingSpawn = false;
   let ended = false;
   let tileNodes = [];
   let lastState = -1;
@@ -143,10 +145,10 @@ export function gameScreen({ send, onLeave }) {
     if (active && !keyboard) {
       keyboard = createKeyboardController(
         (input) => {
-          if (online && send("game.input", { ...input, matchId }) !== false)
+          if (online && !awaitingSpawn && send("game.input", { ...input, matchId, lives: localLives }) !== false)
             prediction.input(input, performance.now());
         },
-        { onBomb: () => online && send("game.bomb", { matchId }) },
+        { onBomb: () => online && !awaitingSpawn && send("game.bomb", { matchId, lives: localLives }) },
       );
     } else if (!active && keyboard) {
       keyboard.destroy({ notify: false });
@@ -158,6 +160,10 @@ export function gameScreen({ send, onLeave }) {
     combat.snapshot(data);
     ended = data.status === "ended";
     const self = data.players.find((p) => p.id === selfId);
+    const resetKeys = localLives !== self?.lives || awaitingSpawn !== !!self?.respawning;
+    awaitingSpawn = !!self?.respawning;
+    localLives = self?.lives;
+    if (resetKeys) keyboard?.stop();
     eliminated = !!self?.eliminated;
     const notice = `${eliminated}/${ended}/${data.activePlayers}`;
     if (notice !== spectatorText) {
@@ -171,7 +177,7 @@ export function gameScreen({ send, onLeave }) {
     for (const player of data.players) {
       const row = rows.get(player.id);
       if (!row) continue;
-      const flags = `${player.lives}/${player.eliminated}/${player.invincibleUntil > data.serverTime}`;
+      const flags = `${player.lives}/${player.respawning}/${player.eliminated}/${player.invincibleUntil > data.serverTime}`;
       if (limits) {
         const values = [player.bombCapacity, player.flameRange, player.speed];
         const key = values.join("/");
@@ -183,10 +189,11 @@ export function gameScreen({ send, onLeave }) {
       }
       if (row.combat !== flags) {
         row.actor
+          .attr("data-respawning", !!player.respawning)
           .attr("data-eliminated", player.eliminated)
           .attr("data-invincible", player.invincibleUntil > data.serverTime);
         row.lives.text(
-          player.eliminated ? "Eliminated" : `Lives: ${player.lives} / 3`,
+          player.respawning ? "Awaiting safe spawn" : player.eliminated ? "Eliminated" : `Lives: ${player.lives} / 3`,
         );
         row.combat = flags;
       }

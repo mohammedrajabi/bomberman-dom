@@ -23,7 +23,7 @@ export function combatRenderer(arena) {
     const index = cell.y * 15 + cell.x;
     if (!tiles[index] || types[index] !== "block") return;
     types[index] = "empty";
-    tiles[index].attr("class", "arena-tile tile-empty");
+    tiles[index].removeClass("tile-block").class("tile-empty");
     if (
       animate &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -99,7 +99,29 @@ export function combatRenderer(arena) {
     } else node.remove();
   }
 
+  const projected = new Map();
+  let marked = new Set();
+  function updateWarnings(bombs) {
+    const next = new Map(bombs.filter(b => b.reach).map(b => [b.id,b]));
+    if (next.size === projected.size && [...next].every(([id,b]) =>
+      projected.get(id)?.reach.every((n,i) => n === b.reach[i]))) return;
+    projected.clear();
+    const indices = new Set();
+    for (const [id,b] of next) {
+      projected.set(id,b);
+      const origin = b.y * 15 + b.x;
+      indices.add(origin);
+      const offsets = [-15,15,-1,1];
+      b.reach.forEach((length,i) => {
+        for (let n=1;n<=length;n++) indices.add(origin+n*offsets[i]);
+      });
+    }
+    for (const i of marked) if (!indices.has(i)) tiles[i].removeClass("blast-warning");
+    for (const i of indices) if (!marked.has(i)) tiles[i].class("blast-warning");
+    marked = indices;
+  }
   function clear() {
+    updateWarnings([]);
     items.clear();
     itemNodes.clear();
     bombs.clear();
@@ -126,6 +148,7 @@ export function combatRenderer(arena) {
       for (const item of data.powerups ?? []) addItem(item);
       if (itemNodes.size) prune(itemNodes, data.powerups ?? []);
       for (const cell of data.destroyedBlocks ?? []) destroy(cell, true);
+      updateWarnings(data.bombs ?? []);
       for (const bomb of data.bombs ?? []) addBomb(bomb, data.serverTime);
       for (const flame of data.flames ?? []) addFlame(flame);
       prune(bombNodes, data.bombs ?? []);
@@ -138,8 +161,9 @@ export function combatRenderer(arena) {
       if (event.event === "powerup.spawned") addItem(event.data);
       if (event.event === "powerup.collected") removeItem(event.data, true);
       if (event.event === "powerup.destroyed") removeItem(event.data, false);
-      if (event.event === "bomb.placed") addBomb(event.data, event.serverTime);
+      if (event.event === "bomb.placed") { addBomb(event.data, event.serverTime); updateWarnings([...projected.values(), event.data]); }
       if (event.event === "bomb.exploded") {
+        updateWarnings([...projected.values()].filter(b => b.id !== event.data.bombId));
         bombNodes.get(event.data.bombId)?.remove();
         bombNodes.delete(event.data.bombId);
         addFlame(event.data);

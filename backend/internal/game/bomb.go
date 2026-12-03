@@ -26,6 +26,7 @@ type Cell struct {
 }
 
 type Bomb struct {
+	Reach   [4]int `json:"reach"`
 	ID      string `json:"id"`
 	OwnerID string `json:"ownerId"`
 	Cell
@@ -46,6 +47,9 @@ func (g *Game) PlaceBomb(id string, now time.Time) (string, string) {
 	p := g.find(id)
 	if p == nil || !p.Connected || p.PermanentlyDisconnected {
 		return "not_in_match", "You are not connected to this match."
+	}
+	if p.Respawning {
+		return "respawning", "Waiting for a safe spawn."
 	}
 	if p.Eliminated {
 		return "spectator", "Spectators cannot place bombs."
@@ -72,6 +76,7 @@ func (g *Game) PlaceBomb(id string, now time.Time) (string, string) {
 	}
 	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange, OwnerPassage: true}
 	g.bombs = append(g.bombs, bomb)
+	g.refreshBlastReach()
 	g.stateSequence++
 	p.Stats.BombsPlaced++
 	g.emit("bomb.placed", *bomb, now)

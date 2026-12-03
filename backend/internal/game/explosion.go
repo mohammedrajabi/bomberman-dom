@@ -53,7 +53,7 @@ func (g *Game) resolveExplosions(now time.Time) {
 	}
 	// Every detonation in this wave sees the same pre-wave blockers. A block
 	// destroyed by one blast still stops all other blasts in this same step.
-	before := append([]Tile(nil), g.Arena.Tiles...)
+	// Terrain and bomb membership stay frozen until the queue is drained.
 	detonated := make(map[string]bool)
 	firstNewFlame := len(g.flames)
 	destroyed := make(map[Cell]string)
@@ -64,36 +64,18 @@ func (g *Game) resolveExplosions(now time.Time) {
 			continue
 		}
 		detonated[bomb.ID] = true
+		reach := g.blastReach(bomb)
 		cells := []Cell{bomb.Cell}
-		for _, direction := range []Cell{{0, -1}, {0, 1}, {-1, 0}, {1, 0}} {
-			for distance := 1; distance <= bomb.Range; distance++ {
-				cell := Cell{bomb.X + direction.X*distance, bomb.Y + direction.Y*distance}
-				if cell.X < 0 || cell.Y < 0 || cell.X >= g.Arena.Columns || cell.Y >= g.Arena.Rows {
-					break
-				}
-				tile := before[cell.Y*g.Arena.Columns+cell.X]
-				if tile == Wall {
-					break
-				}
+		for i, direction := range blastDirections {
+			for n := 1; n <= reach[i]; n++ {
+				cell := Cell{bomb.X + n*direction.X, bomb.Y + n*direction.Y}
 				cells = append(cells, cell)
-				if tile == Block {
-					if _, exists := destroyed[cell]; !exists {
+				if g.Arena.Tiles[cell.Y*g.Arena.Columns+cell.X] == Block {
+					if _, ok := destroyed[cell]; !ok {
 						destroyed[cell] = bomb.OwnerID
 					}
-					break
-				}
-				blocked := false
-				for _, other := range g.bombs {
-					if other.Cell == cell {
-						if !detonated[other.ID] {
-							queue = append(queue, other)
-						}
-						blocked = true
-						break
-					}
-				}
-				if blocked {
-					break
+				} else if other := g.bombAt(cell); other != nil && !detonated[other.ID] {
+					queue = append(queue, other)
 				}
 			}
 		}
@@ -130,4 +112,5 @@ func (g *Game) resolveExplosions(now time.Time) {
 			g.reveal(cell, now)
 		}
 	}
+	g.refreshBlastReach()
 }
