@@ -192,6 +192,8 @@ test("audio stays silent until unlocked and preferences persist with bounded vol
   await t.audio.unlock();
   assert.equal(t.sources.length, 0);
   assert.deepEqual(createAudio(t.options).settings, {
+    musicEnabled: true,
+    effectsEnabled: true,
     muted: true,
     music: 1,
     effects: 0.25,
@@ -201,6 +203,24 @@ test("audio stays silent until unlocked and preferences persist with bounded vol
   t.audio.destroy();
   assert.equal(t.ctx.state, "closed");
 });
+test("music and effects switches persist independently from their volumes", async () => {
+  const t = audioFixture();
+  t.audio.scene("match"); await t.audio.unlock();
+  t.audio.set({musicEnabled:false,effectsEnabled:false});
+  assert.equal(t.sources.filter(s => s.playing).length,0);
+  t.audio.play("bomb.placed");
+  assert.equal(t.sources.filter(s => s.playing).length,0);
+  const restored=createAudio(t.options);
+  assert.equal(restored.settings.musicEnabled,false);
+  assert.equal(restored.settings.effectsEnabled,false);
+  assert.equal(restored.settings.music,.28);
+  assert.equal(restored.settings.effects,.45);
+  t.audio.set({musicEnabled:true,effectsEnabled:true});
+  t.audio.play("bomb.placed");
+  assert.equal(t.sources.filter(s => s.playing).length,2);
+  t.audio.destroy();
+});
+
 test("duplicate effects, screen changes, page hiding and cleanup across consecutive rounds", async () => {
   const t = audioFixture();
   await t.audio.unlock();

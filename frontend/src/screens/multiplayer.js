@@ -5,7 +5,8 @@ import { chatPanel } from "../components/chat.js";
 import { gameScreen } from "./game.js";
 import { resultsScreen } from "./results.js";
 import { landingScreen } from "./landing.js";
-import { audioSettings } from "../components/audio-settings.js";
+import { gameSettings } from "../components/game-settings.js";
+import { createGamePreferences } from "../game/preferences.js";
 
 export function multiplayerScreen({
   status,
@@ -98,7 +99,14 @@ export function multiplayerScreen({
     .class("lobby-grid")
     .attr("hidden", true)
     .children(playerPanel, mapPanel, chat.root);
-  const game = gameScreen({ send, onLeave, sound: name => audio.play(name) });
+  const preferences = createGamePreferences();
+  const game = gameScreen({ send, onLeave, preferences, sound: name => audio.play(name) });
+  const settings = gameSettings({
+    preferences, audio,
+    onOpen() { game.setSettingsOpen(true); },
+    onClose() { if (!game.setSettingsOpen(false)) settings.trigger.focus(); },
+    onChange() { game.refreshSettings(); },
+  });
   const results = resultsScreen(send);
   const reconnect = element("button").attr("type", "button")
     .class("secondary compact").text("Reconnect").on("click", onReconnect);
@@ -110,13 +118,13 @@ export function multiplayerScreen({
         .children(
           element("span").text("B / DOM"),
           count,
-          element("span").attr("role","status").bindText(status),
+          element("div").class("masthead-actions").children(
+            element("span").attr("role","status").bindText(status), settings.trigger),
         ),
       element("div")
         .class("connection-tools")
         .children(
           element("span").bindText(detail),
-          audioSettings(audio),
           element("button")
             .attr("type", "button")
             .class("secondary compact")
@@ -130,6 +138,7 @@ export function multiplayerScreen({
       lobby,
       game.root,
       results.root,
+      settings.panel,
       element("footer").children(
         element("span").text("BOMBERMAN-DOM"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),

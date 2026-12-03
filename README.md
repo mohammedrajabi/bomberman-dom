@@ -15,7 +15,7 @@ go mod download
 go run ./backend/cmd/server
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Select **Enter multiplayer**. The connection bar shows **Connected** and the ping round trip. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping. A lost session reconnects automatically for up to 30 seconds. **Reconnect** can retry immediately. **Sound** controls master mute, music, and effects. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
+Open [http://localhost:8080](http://localhost:8080). Select **Enter multiplayer**. The connection bar shows **Connected** and the ping round trip. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping. A lost session reconnects automatically for up to 30 seconds. **Reconnect** can retry immediately. **Settings** in the shared header opens controls, audio, and display preferences on every screen. FPS is enabled for new users and appears above the arena. Saved choices are restored on refresh. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
 
 Configuration:
 
@@ -63,7 +63,7 @@ frontend/
     game/{keyboard,interpolation}.js # Input changes and ordered snapshot interpolation
     game/combat.js                  # Stable bomb/flame entities and tile changes
     audio/audio.js                  # Original synthesized music and sound effects
-    components/{characters,profile,chat,audio-settings}.js
+    components/{characters,profile,chat,game-settings}.js
 tests/browser/                      # Chrome DevTools traces and multiplayer verification
 tests/polish.test.mjs               # Deterministic transport and audio tests
 docs/m5-polish-optimization.md

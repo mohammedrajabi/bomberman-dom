@@ -22,12 +22,14 @@ const cues = {
   defeat: [0.16, [65, 60, 55, 48]],
 };
 const key = "bomberman.audio.v1";
-const defaults = { muted: false, music: 0.28, effects: 0.45 };
+const defaults = { muted: false, music: 0.28, effects: 0.45, musicEnabled: true, effectsEnabled: true };
 const volume = (v, fallback) =>
   Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
 
 function preferences(values) {
   return {
+    musicEnabled: values?.musicEnabled !== false,
+    effectsEnabled: values?.effectsEnabled !== false,
     muted: typeof values?.muted === "boolean" ? values.muted : false,
     music: volume(values?.music, defaults.music),
     effects: volume(values?.effects, defaults.effects),
@@ -101,13 +103,13 @@ export function createAudio({
   }
   function sync() {
     if (!context) return;
-    musicGain.gain.value = settings.muted ? 0 : settings.music;
-    effectsGain.gain.value = settings.muted ? 0 : settings.effects;
+    musicGain.gain.value = settings.muted || settings.musicEnabled === false ? 0 : settings.music;
+    effectsGain.gain.value = settings.muted || settings.effectsEnabled === false ? 0 : settings.effects;
     if (paused || settings.muted) {
       silence();
       return;
     }
-    if (!settings.music && loop) {
+    if ((!settings.music || settings.musicEnabled === false) && loop) {
       stop(loop);
       loop = undefined;
     }
@@ -115,6 +117,7 @@ export function createAudio({
       context.state === "running" &&
       !loop &&
       settings.music &&
+      settings.musicEnabled !== false &&
       scores[scene]
     ) {
       loop = nodeFor(scene, true);
@@ -165,6 +168,7 @@ export function createAudio({
         context.state !== "running" ||
         paused ||
         settings.muted ||
+        settings.effectsEnabled === false ||
         !settings.effects
       )
         return;

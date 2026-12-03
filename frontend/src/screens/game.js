@@ -4,8 +4,13 @@ import { createKeyboardController } from "../game/keyboard.js";
 import { createTimeline } from "../game/interpolation.js";
 import { createPredictor } from "../game/prediction.js";
 import { combatRenderer } from "../game/combat.js";
+import { createGamePreferences, keyLabel } from "../game/preferences.js";
 
-export function gameScreen({ send, onLeave, sound = () => {} }) {
+export function gameScreen({ send, onLeave, preferences = createGamePreferences(), sound = () => {} }) {
+  let bindings = preferences.bindings;
+  const fpsText = state("— FPS");
+  const fpsCounter = element("span").class("game-fps").attr("data-visible", preferences.showFPS).bindText(fpsText);
+  let settingsOpen = false;
   const hud = element("div")
     .class("game-hud")
     .attr("aria-label", "Match players");
@@ -36,13 +41,13 @@ export function gameScreen({ send, onLeave, sound = () => {} }) {
       element("div")
         .class("game-stage")
         .children(
+          element("div").class("game-hud-bar").children(title, fpsCounter),
           hud,
           spectator,
           arena,
           element("div")
             .class("game-controls")
             .children(
-              title,
               controls,
               element("button")
                 .attr("type", "button")
@@ -134,16 +139,18 @@ export function gameScreen({ send, onLeave, sound = () => {} }) {
   }
   function render(now) {
     draw(timeline.sample(now), prediction.sample(now), now);
-    // Read-only QA diagnostics in the DOM; no production FPS counter is shown.
+    // Share the one-second sampling window with the optional visible counter.
     if (previousFrame !== undefined) intervals.push(now - previousFrame);
     previousFrame = now;
     measuredAt ??= now;
     if (now - measuredAt >= 1000) {
       const ordered = [...intervals].sort((a, b) => a - b);
+      const fps = Math.round((intervals.length * 1000) / (now - measuredAt));
+      if (preferences.showFPS) fpsText.set(fps + " FPS");
       arena.attr(
         "data-frame-stats",
         JSON.stringify({
-          fps: Math.round((intervals.length * 1000) / (now - measuredAt)),
+          fps,
           p95: Number(
             (ordered[Math.floor(ordered.length * 0.95)] ?? 0).toFixed(1),
           ),
@@ -163,8 +170,13 @@ export function gameScreen({ send, onLeave, sound = () => {} }) {
       liveDisplay = animate;
       root.attr("data-online", animate);
     }
-    controlHint.set(!online || !ready ? "Controls paused · awaiting connection" :
-      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : "WASD / arrows · Space: bomb");
+    const hint = ["up","left","down","right"].map(action => keyLabel(bindings[action][0])).join("/");
+    const nextHint = !online || !ready ? "Controls paused · awaiting connection" :
+      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : hint + " · Bomb: " + bindings.bomb.map(keyLabel).join("/");
+    if (controlHint.get() !== nextHint) {
+      controlHint.set(nextHint);
+      arena.attr("aria-label", "Game arena. " + nextHint);
+    }
     const active = animate && !eliminated;
     if (animate && !running) {
       running = true;
@@ -185,8 +197,10 @@ export function gameScreen({ send, onLeave, sound = () => {} }) {
           if (online && !awaitingSpawn && send("game.input", { ...input, matchId, lives: localLives }) !== false)
             prediction.input(input, performance.now());
         },
-        { onBomb: () => online && !awaitingSpawn && send("game.bomb", { matchId, lives: localLives }) },
+        { getBindings: () => bindings,
+          onBomb: () => online && !awaitingSpawn && send("game.bomb", { matchId, lives: localLives }) },
       );
+      keyboard.setBlocked(settingsOpen);
     } else if (!active && keyboard) {
       keyboard.destroy({ notify: false });
       keyboard = undefined;
@@ -246,6 +260,17 @@ export function gameScreen({ send, onLeave, sound = () => {} }) {
   return {
     root,
     sidebar,
+    setSettingsOpen(value) {
+      settingsOpen = value;
+      keyboard?.setBlocked(value);
+      if (!value && visible) arena.focus();
+      return visible;
+    },
+    refreshSettings() {
+      bindings = preferences.bindings;
+      fpsCounter.attr("data-visible", preferences.showFPS);
+      reconcile();
+    },
     start(data, id) {
       limits = data.upgradeLimits;
       selfId = id;

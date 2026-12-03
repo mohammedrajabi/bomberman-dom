@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { openBrowser } from "./chrome.mjs";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const browser = await openBrowser();
 const errors = [];
@@ -28,6 +30,25 @@ function button(page, text) {
       JSON.stringify(text) +
       " && b.offsetWidth && !b.disabled)?.click()",
   );
+}
+async function inspectSettings(page, name) {
+  await page.command("Page.bringToFront");
+  await button(page,"⚙ Settings");
+  assert.ok(await page.evaluate(`(()=>{
+    const dialog=document.querySelector(".game-settings"), trigger=document.querySelector('[aria-label="Game settings"]');
+    const r=dialog.getBoundingClientRect(), b=trigger.getBoundingClientRect();
+    return dialog.open && document.querySelectorAll(".game-settings").length===1 &&
+      document.querySelectorAll('[aria-label="Game settings"]').length===1 &&
+      !document.querySelector(".audio-settings") && trigger.closest(".masthead") &&
+      b.width>0 && r.x>=0 && r.right<=innerWidth+1 && r.bottom<=innerHeight+1;
+  })()`), "Global settings on "+name);
+  if (process.env.ARENA_SCREENSHOTS === "1") {
+    const {data}=await page.command("Page.captureScreenshot",{format:"png"});
+    const path=join(tmpdir(),"bomberman-settings-"+name+".png");
+    writeFileSync(path,Buffer.from(data,"base64"));
+    console.log("Settings screenshot",path);
+  }
+  await button(page,"Close");
 }
 async function key(page, key, down = true) {
   await page.evaluate(
@@ -92,6 +113,7 @@ try {
     });
     await p.navigate(process.argv[2]);
     await until(p, 'document.body.innerText.includes("Connected")');
+    if(i===0) await inspectSettings(p,"menu");
     assert.equal(await p.evaluate("qa.loopStarts"), 0);
     await p.command("Page.bringToFront");
     const point = await p.evaluate(
@@ -110,6 +132,12 @@ try {
       ...point,
     });
     await until(p, "qa.loopStarts >= 1");
+    if(i===0) {
+      await inspectSettings(p,"nickname");
+      await p.command("Emulation.setDeviceMetricsOverride",{width:390,height:750,deviceScaleFactor:1,mobile:false});
+      await inspectSettings(p,"narrow");
+      await p.command("Emulation.setDeviceMetricsOverride",{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+    }
     await p.evaluate(
       'document.querySelector("#join-nickname").value="Runner' +
         i +
@@ -118,7 +146,7 @@ try {
         '].click();document.querySelector(".registration form").requestSubmit()',
     );
     await until(p, '!document.querySelector(".lobby-grid").hidden');
-    if (i === 0) await button(p, "Forest");
+    if (i === 0) { await button(p, "Forest"); await inspectSettings(p,"lobby"); }
   }
   const [a, b, c, d] = pages;
   await a.evaluate(
@@ -133,6 +161,8 @@ try {
     ),
   );
   const samples = [];
+  await button(a,"⚙ Settings");
+  await a.evaluate("qa.settingsPanel=document.querySelector('.game-settings')");
   for (let round = 1; round <= 2; round++) {
     await Promise.all(
       pages.map((p) =>
@@ -155,6 +185,39 @@ try {
     const self = await a.evaluate(
       'document.querySelector(".game-actor[data-self=true]").dataset.playerId',
     );
+    if (round === 1) {
+      await a.command("Page.bringToFront");
+      assert.equal(await a.evaluate("qa.settingsPanel===document.querySelector('.game-settings') && qa.settingsPanel.open"),true);
+      await key(a,"d");
+      await button(a,"⚙ Settings");
+      assert.equal(await a.evaluate('document.querySelector(".game-settings").open'),true);
+      const blockedSends=await a.evaluate("qa.sends");
+      await key(a,"w"); await key(a," "); await key(a," ",false);
+      assert.equal(await a.evaluate("qa.sends"),blockedSends);
+      assert.equal(await a.evaluate("qa.frames.size"),1);
+      const tick=await a.evaluate("qa.snapshot.tick");
+      await until(a,"qa.snapshot.tick > "+tick);
+      const beforeFPS=await a.evaluate('(()=>{const r=document.querySelector(".game-arena").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()');
+      await a.evaluate('const panel=document.querySelector(".game-settings");const fps=panel.querySelector("fieldset:last-of-type input");if(!fps.checked)fps.click();panel.querySelector(".binding-button").click();panel.dispatchEvent(new KeyboardEvent("keydown",{key:"s",bubbles:true,cancelable:true}))');
+      assert.ok(await a.evaluate('document.querySelector(".settings-feedback").textContent.includes("already assigned")'));
+      await a.evaluate('document.querySelector(".game-settings").dispatchEvent(new KeyboardEvent("keydown",{key:"i",bubbles:true,cancelable:true}))');
+      assert.equal(await a.evaluate('document.querySelector(".binding-button").textContent'),"I");
+      await until(a,'/^[0-9]+ FPS$/.test(document.querySelector(".game-fps").textContent)');
+      assert.equal(await a.evaluate('getComputedStyle(document.querySelector(".game-fps")).visibility'),"visible");
+      assert.equal(await a.evaluate('document.querySelector(".game-arena").contains(document.querySelector(".game-fps"))'),false);
+      await a.evaluate('document.querySelector(".game-settings fieldset:last-of-type input").click()');
+      assert.equal(await a.evaluate('getComputedStyle(document.querySelector(".game-fps")).visibility'),"hidden");
+      assert.deepEqual(await a.evaluate('(()=>{const r=document.querySelector(".game-arena").getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()'),beforeFPS);
+      await a.evaluate('document.querySelector(".game-settings").dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true,cancelable:true}))');
+      assert.equal(await a.evaluate('document.querySelector(".game-settings").open'),false);
+      await key(a,"i"); await key(a,"i",false);
+      assert.ok(await a.evaluate("qa.sends")>blockedSends);
+      await button(a,"⚙ Settings");
+      await button(a,"Reset controls");
+      await button(a,"Close");
+      await inspectSettings(a,"gameplay");
+      console.log("Settings passed key capture, conflicts, input blocking, Escape, reset and FPS without arena layout shift.");
+    }
     for (const [width, height] of [
       [1024, 768],
       [1366, 768],
@@ -248,8 +311,10 @@ try {
         4,
       );
     }
+    if(round===1) await inspectSettings(a,"results");
     for (const p of pages) await button(p, "Return to lobby");
     await until(a, '!document.querySelector(".lobby-grid").hidden');
+    if(round===1) await inspectSettings(a,"returned-lobby");
     assert.equal(
       await a.evaluate(
         'document.querySelectorAll(".game-actor,.arena-tile,.combat-flame").length',
@@ -270,7 +335,8 @@ try {
     return {frames:n,fps:+(n*1000/times.reduce((a,b)=>a+b,0)).toFixed(1),
       median:times[Math.floor(n*.5)],p95:times[Math.floor(n*.95)],slowPct:+(100*times.filter(x=>x>25).length/n).toFixed(1)};
   })()`));
-  assert.equal(samples[1].jsEventListeners, samples[0].jsEventListeners);
+  assert.ok(samples[1].jsEventListeners <= samples[0].jsEventListeners,
+    "listeners do not accumulate across rounds");
   assert.ok(samples[1].nodes < samples[0].nodes + 64, "retained round DOM");
   console.log(
     "App WebSocket message handling (ms)",

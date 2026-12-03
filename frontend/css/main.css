@@ -237,15 +237,6 @@ summary { cursor: pointer; color: #a1f771; font-size: .875rem; padding: .5rem 0;
 }
 @keyframes menu-pan { to {background-position:55% 62%;} }
 .title-dom { text-shadow:2px 2px #684e32; }
-.audio-settings { position:relative; }
-.audio-settings summary { padding:.4rem; }
-.audio-options {
-  position:absolute; z-index:8; inset-inline-end:0; top:100%;
-  width:16rem; padding:.75rem 1rem; background:#191f39; border:2px solid #7884a7;
-}
-.audio-options label { display:grid; grid-template-columns:5rem 1fr; gap:.75rem; align-items:center; min-height:2.2rem; }
-.audio-options input { accent-color:#a1f771; padding:0; }
-.audio-options input[type=checkbox] { width:1rem; }
 .field-error { margin:0; color:#ffcf93; font-size:.875rem; }
 .field-error:empty { display:none; }
 input[aria-invalid=true] { border-color:#ffb690; }
@@ -256,3 +247,51 @@ input[aria-invalid=true] { border-color:#ffb690; }
 .chat-meta { align-items:baseline; }
 .chat-message time { font-variant-numeric:tabular-nums; }
 @media(prefers-reduced-motion:reduce) { .menu-art {animation:none;} }
+
+
+.masthead { align-items:center; }
+.masthead-actions { display:flex; align-items:center; gap:1rem; margin-left:auto; }
+.masthead-actions button { letter-spacing:normal; white-space:nowrap; }
+.game-settings {
+  color:#f0f3ff; background:#151c31; border:2px solid #657397;
+  width:min(94vw,760px); max-height:90svh; overflow:auto; padding:1.4rem;
+  box-shadow:8px 8px #080b16; font-size:.875rem;
+}
+.game-settings::backdrop { background:#080b16b8; }
+.game-settings header { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding-bottom:1rem; border-bottom:1px solid #35415d; }
+.game-settings h2 { margin:0; font-size:1.4rem; letter-spacing:-.03em; }
+.game-settings header p { margin:.4rem 0 0; }
+.settings-sections { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:1rem; margin-top:1.1rem; }
+.settings-controls { grid-row:span 2; }
+.game-settings fieldset { border:1px solid #35415d; background:#1b243c; margin:0; padding:1rem; min-width:0; }
+.game-settings legend { color:#ecf2ff; font-weight:bold; padding:0 .4rem; }
+.settings-section-icon { display:inline-block; width:1.5rem; color:#a1f771; }
+.binding-row { display:grid; grid-template-columns:minmax(0,1fr) 5.8rem 5.8rem; gap:.4rem; align-items:center; padding:.45rem 0; border-bottom:1px solid #303b55; }
+.binding-row > span { line-height:1.5; }
+.game-settings .binding-button { box-shadow:0 2px #080b16; background:#11192c; border:1px solid #596a8c; min-height:2.25rem; font-size:.75rem; padding:.35rem; }
+.binding-button[aria-pressed="true"] { color:#a1f771; border-color:#a1f771; }
+.settings-toggle { display:flex; align-items:center; justify-content:space-between; gap:.75rem; min-height:2.5rem; line-height:1.4; cursor:pointer; }
+.settings-toggle input {
+  appearance:none; width:2.5rem; height:1.4rem; flex-shrink:0; margin:0;
+  padding:0; border:1px solid #6b7898; border-radius:1rem; background:#34405b; cursor:pointer;
+}
+.settings-toggle input::after { content:""; display:block; width:1rem; height:1rem; margin:.14rem; border-radius:50%; background:#e1e9fb; }
+.settings-toggle input:checked { background:#466e3b; border-color:#a1f771; }
+.settings-toggle input:checked::after { transform:translateX(1.05rem); background:#c8ffa5; }
+.settings-toggle:hover input { border-color:#dde7ff; }
+.settings-volume { display:grid; grid-template-columns:1fr 4ch; gap:.4rem .65rem; margin:.25rem 0 1rem; align-items:center; }
+.settings-volume > span { grid-column:1 / -1; color:#b7c5e3; font-size:.75rem; }
+.settings-volume input { padding:0; margin:0; accent-color:#a1f771; cursor:pointer; }
+.settings-volume output { text-align:right; font-variant-numeric:tabular-nums; color:#e4f3cf; }
+.settings-feedback { color:#ffce63; min-height:1.5em; margin:.75rem 0 0; }
+.game-settings > .muted { margin:.4rem 0 0; font-size:.75rem; }
+@media(max-width:650px) {
+  .game-settings { padding:1rem; }
+  .settings-sections { grid-template-columns:minmax(0,1fr); }
+  .settings-controls { grid-row:auto; }
+  .binding-row { grid-template-columns:minmax(0,1fr) 6rem 6rem; }
+  .masthead-actions { gap:.5rem; }
+}
+@media(max-width:360px) {
+  .binding-row { grid-template-columns:minmax(0,1fr) 4.8rem 4.8rem; }
+}

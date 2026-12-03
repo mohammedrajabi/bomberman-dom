@@ -1,13 +1,4 @@
-const directions = {
-  w: "up",
-  arrowup: "up",
-  s: "down",
-  arrowdown: "down",
-  a: "left",
-  arrowleft: "left",
-  d: "right",
-  arrowright: "right",
-};
+import { defaultBindings, bindingKey } from "./preferences.js";
 
 function typing(target) {
   return (
@@ -19,7 +10,7 @@ function typing(target) {
 // Last pressed direction wins. Listeners only exist while the game is active.
 export function createKeyboardController(
   send,
-  { target = window, page = document, onBomb = () => {} } = {},
+  { target = window, page = document, onBomb = () => {}, getBindings = () => defaultBindings } = {},
 ) {
   const held = new Map();
   let sequence = 0;
@@ -27,6 +18,7 @@ export function createKeyboardController(
   let moving = false;
   let movementEnabled = true;
   let spaceHeld = false;
+  let blocked = false;
 
   function update() {
     if (!movementEnabled) return;
@@ -45,9 +37,10 @@ export function createKeyboardController(
     update();
   }
   function keydown(event) {
-    if (typing(event.target)) return;
-    const key = event.key.toLowerCase();
-    if (key === " " || key === "spacebar") {
+    if (blocked || typing(event.target)) return;
+    const key = bindingKey(event);
+    const bindings = getBindings();
+    if (bindings.bomb.includes(key)) {
       event.preventDefault();
       if (!event.repeat && !spaceHeld) {
         spaceHeld = true;
@@ -55,7 +48,7 @@ export function createKeyboardController(
       }
       return;
     }
-    const next = directions[key];
+    const next = ["up", "down", "left", "right"].find(action => bindings[action].includes(key));
     if (!next) return;
     event.preventDefault();
     if (event.repeat) return;
@@ -64,11 +57,11 @@ export function createKeyboardController(
   }
   function keyup(event) {
     const key = event.key.toLowerCase();
-    if (key === " " || key === "spacebar") {
+    if (getBindings().bomb.includes(key === "spacebar" ? " " : key)) {
       spaceHeld = false;
       return;
     }
-    if (!directions[key]) return;
+    if (!held.has(event.code || key)) return;
     if (!typing(event.target)) event.preventDefault();
     held.delete(event.code || key);
     update();
@@ -87,6 +80,10 @@ export function createKeyboardController(
   page.addEventListener("visibilitychange", visibility);
   return {
     stop,
+    setBlocked(value) {
+      stop();
+      blocked = value;
+    },
     // The server discarded the old intent. Retain physical keys and send a
     // fresh sequence only once the authoritative player can move again.
     resetMovement(enabled) {
