@@ -27,6 +27,7 @@ type Snapshot struct {
 }
 
 type Started struct {
+	MaxLives      int           `json:"maxLives"`
 	UpgradeLimits UpgradeLimits `json:"upgradeLimits"`
 	ID            string        `json:"id"`
 	MapID         string        `json:"mapId"`
@@ -62,10 +63,13 @@ func New(id, theme string, roster []Identity, now time.Time, seed int64) *Game {
 }
 
 func NewWithConfig(id, theme string, roster []Identity, now time.Time, seed int64, config Config) *Game {
+	if config.DetonatorLifetime == 0 {
+		config.DetonatorLifetime = DefaultDetonatorLifetime
+	}
 	if err := ValidateRoster(roster); err != nil {
 		panic(err)
 	} // Internal invariant, never built from client payloads.
-	if config.Fuse < Step || config.FlameDuration < Step || config.Invincibility < Step || config.Capacity < 1 || config.Range < 1 || config.Lives < 1 {
+	if config.Fuse < Step || config.FlameDuration < Step || config.Invincibility < Step || config.DetonatorLifetime < Step || config.Capacity < 1 || config.Range < 1 || config.Lives < 1 {
 		panic("invalid combat configuration")
 	}
 	g := &Game{ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}
@@ -126,5 +130,5 @@ func (g *Game) Snapshot() Snapshot {
 }
 
 func (g *Game) Started() Started {
-	return Started{UpgradeLimits: g.Config.Powerups.Limits, ID: g.ID, MapID: g.MapID, Arena: g.Arena, StartedAt: g.started.UnixMilli(), Snapshot: g.Snapshot()}
+	return Started{MaxLives: MaxLives, UpgradeLimits: g.Config.Powerups.Limits, ID: g.ID, MapID: g.MapID, Arena: g.Arena, StartedAt: g.started.UnixMilli(), Snapshot: g.Snapshot()}
 }

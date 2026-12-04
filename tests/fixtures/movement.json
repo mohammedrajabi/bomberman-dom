@@ -6,5 +6,9 @@
   {"name":"budgeted alignment","x":3.62,"y":3.5,"speed":3,"steps":[["up",50]],"want":[3.5,3.47]},
   {"name":"effective speed","x":3.5,"y":3.5,"speed":6,"steps":[["right",100]],"want":[4.1,3.5]},
   {"name":"owner exit and reentry","x":3.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"0","ownerPassage":true},"steps":[["right",1000],["left",1000]],"want":[4.3,3.5]},
-  {"name":"nonowner bomb","x":5.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other","ownerPassage":true},"steps":[["left",1000]],"want":[4.3,3.5]}
+  {"name":"nonowner bomb","x":5.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other","ownerPassage":true},"steps":[["left",1000]],"want":[4.3,3.5]},
+  {"name":"bomb pass reentry","x":5.5,"y":3.5,"speed":3,"bombPass":true,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other"},"steps":[["left",1000]],"want":[2.5,3.5]},
+  {"name":"block pass swept movement","x":3.5,"y":3.5,"speed":3,"blockPass":true,"solids":[[4,3],[5,3]],"steps":[["right",1000]],"want":[6.5,3.5]},
+  {"name":"block pass does not grant bomb pass","x":3.5,"y":3.5,"speed":3,"blockPass":true,"solids":[[4,3]],"bomb":{"id":"b","x":5,"y":3,"ownerId":"other"},"steps":[["right",1000]],"want":[4.7,3.5]},
+  {"name":"pass abilities keep walls solid","x":1.5,"y":3.5,"speed":3,"bombPass":true,"blockPass":true,"steps":[["left",1000]],"want":[1.3,3.5]}
 ]

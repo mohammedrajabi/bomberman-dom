@@ -1,8 +1,10 @@
 # Bomberman-DOM
 
-**M5 adds animated characters and combat, original chip music, sound controls, and automatic session recovery.** See the [M5 measurements and verification guide](docs/m5-polish-optimization.md).
+**M6.1 adds Bomb Push, Bomb Pass, Block Pass, Detonator, and Extra Life.** See the [advanced power-up rules, protocol, tests, and measurements](docs/m6-advanced-powerups.md). The existing [M5 animation, audio, recovery, and performance work](docs/m5-polish-optimization.md) is preserved.
 
-Destroying a block can reveal Bomb Up, Flame Up or Speed Up. Each player's HUD shows lives, bomb capacity, flame range and speed. Go owns drops, pickups and stat changes. Read [M4 rules and protocol](docs/m4-powerups.md), [M3 combat](docs/m3-combat.md), [movement](docs/m2-gameplay.md) and [the lobby guide](docs/m1-lobby.md).
+Destroying a block has a 30% chance to reveal one of eight weighted power-ups. Bomb Up, Flame Up and Speed Up keep their existing effects. The five advanced items grant bomb pushing, passage through bombs or blocks, manual detonation, or one extra life (maximum five). Abilities survive damage and reconnection and reset between matches. Each player's HUD shows lives, bomb capacity, flame range, speed and unlocked abilities. Go owns drops, pickups and stat changes. Read [M4 rules and protocol](docs/m4-powerups.md), [M3 combat](docs/m3-combat.md), [movement](docs/m2-gameplay.md) and [the lobby guide](docs/m1-lobby.md).
+
+Default controls are **WASD / arrow keys** to move, **Space** to place a bomb, and **E** to detonate your oldest bomb after collecting Detonator. All bindings can be changed in Settings. Normal bombs retain their two-second fuse. Bombs placed with Detonator have a configurable 15-second maximum lifetime, or explode sooner through manual detonation or a chain reaction.
 
 ## Run locally
 
@@ -47,7 +49,10 @@ backend/
     {game,map,player,movement,collision}.go
     game_test.go
     {bomb,explosion,damage,results}.go # Combat and immutable results
+    {powerup,abilities}.go            # Weighted drops, abilities, pushes and detonation
     combat_test.go
+    advanced_powerup_test.go         # Ability interactions and deterministic rules
+    advanced_browser_test.go         # Opt-in four-client advanced-power-up fixture
 frontend/
   index.html
   css/main.css
@@ -65,8 +70,11 @@ frontend/
     audio/audio.js                  # Original synthesized music and sound effects
     components/{characters,profile,chat,game-settings}.js
 tests/browser/                      # Chrome DevTools traces and multiplayer verification
+tests/browser/advanced.mjs           # Four-client advanced ability verification
+tests/advanced.test.mjs              # Detonator keyboard and original icon checks
 tests/polish.test.mjs               # Deterministic transport and audio tests
 docs/m5-polish-optimization.md
+docs/m6-advanced-powerups.md
 docs/project-design.md
 go.mod
 go.sum
@@ -112,7 +120,7 @@ Integration tests use the actual frontend files and a real local HTTP/WebSocket 
 1. Open fresh tabs at the same URL (rather than duplicating a registered tab, which can copy its sessionStorage). Register unique nicknames and skins. Ordinary tabs and private windows share the server lobby; sessions are tab-local.
 2. Check the occupied skins, player count, your profile highlight, and the leader crown. Edit your nickname/skin using **Change nickname or skin**. Only the leader's theme buttons are enabled.
 3. Send chat with Enter or **Send**. Try an empty message. Nicknames and messages containing markup display as plain text.
-4. With two or three connected players, wait for the first player's 20-second waiting period to finish. Four connected players trigger the 10-second countdown immediately. All players enter the same arena. Hold WASD/arrows to move; press Space to place a bomb. Bombs have a 2-second fuse, range 2, and capacity 1. Escape the blast, destroy blocks, and watch lives across tabs.
+4. With two or three connected players, wait for the first player's 20-second waiting period to finish. Four connected players trigger the 10-second countdown immediately. All players enter the same arena. Hold WASD/arrows to move; press Space to place a bomb. Starting bombs have a 2-second fuse, range 2, and capacity 1. Escape the blast, destroy blocks, and watch lives across tabs. Collect advanced items and check the compact ability icons. With Detonator, press E to trigger your oldest bomb, or wait for its 15-second safety deadline.
 5. During a countdown, leave or navigate away until only one player remains connected; the countdown cancels. Disconnected slots remain reserved for 30 seconds. An unexpected disconnect automatically resumes the same identity during that period. After expiration, the skin/slot is released and leadership transfers if needed.
 6. Players start with three lives and receive 1.25 seconds of invincibility after damage. Zero lives turns a player into a spectator with chat. One remaining active player wins; simultaneous final elimination is a draw. Results offer **Play Again** and **Exit**, with a 20-second server-owned vote deadline. Two or more connected voters enter the existing 10-second start countdown. Unanimous voting starts that process immediately. With fewer than two votes, everyone returns to nickname and skin selection. Participating voters retain their names, skins and sessions. Combat state resets for the next round. Exit releases the session and remembers the profile on this browser. See [rematch rules and protocol](docs/rematches.md).
 7. **Leave lobby** releases a slot immediately; closing a tab uses the grace period. **Leave match** permanently forfeits your combat slot. New registration waits until results are resolved or all members permanently leave. Refresh during a match/results to verify state restoration.

@@ -10,10 +10,17 @@ type PowerupConfig struct {
 	BombIncrement, FlameIncrement int
 	SpeedIncrement                float64
 	Limits                        UpgradeLimits
+	Weights                       []DropWeight
+}
+
+type DropWeight struct {
+	Type   string
+	Weight int
 }
 
 func defaultPowerups() PowerupConfig {
-	return PowerupConfig{DropChance: .30, BombIncrement: 1, FlameIncrement: 1, SpeedIncrement: .5, Limits: UpgradeLimits{Bomb: 5, Flame: 6, Speed: 5}}
+	return PowerupConfig{DropChance: .30, BombIncrement: 1, FlameIncrement: 1, SpeedIncrement: .5, Limits: UpgradeLimits{Bomb: 5, Flame: 6, Speed: 5},
+		Weights: []DropWeight{{"bomb", 20}, {"flame", 20}, {"speed", 20}, {"bomb-push", 10}, {"bomb-pass", 10}, {"block-pass", 10}, {"detonator", 5}, {"extra-life", 5}}}
 }
 
 type UpgradeLimits struct {
@@ -22,7 +29,27 @@ type UpgradeLimits struct {
 	Speed float64 `json:"speed"`
 }
 
-var dropTypes = [...]string{"bomb", "flame", "speed"}
+func (rules PowerupConfig) choose(rng *rand.Rand) string {
+	weights := rules.Weights
+	if weights == nil {
+		weights = defaultPowerups().Weights
+	}
+	total := 0
+	for _, entry := range weights {
+		total += max(0, entry.Weight)
+	}
+	if total == 0 {
+		return ""
+	}
+	draw := rng.Intn(total)
+	for _, entry := range weights {
+		draw -= max(0, entry.Weight)
+		if draw < 0 {
+			return entry.Type
+		}
+	}
+	return ""
+}
 
 type Powerup struct {
 	ID   string `json:"id"`
@@ -35,7 +62,11 @@ func (g *Game) reveal(cell Cell, now time.Time) {
 	if g.dropRNG.Float64() >= g.Config.Powerups.DropChance {
 		return
 	}
-	item := Powerup{ID: g.entityID("powerup"), Type: dropTypes[g.dropRNG.Intn(len(dropTypes))], Cell: cell, ActiveAt: now.Add(g.Config.FlameDuration).UnixMilli()}
+	kind := g.Config.Powerups.choose(g.dropRNG)
+	if kind == "" {
+		return
+	}
+	item := Powerup{ID: g.entityID("powerup"), Type: kind, Cell: cell, ActiveAt: now.Add(g.Config.FlameDuration).UnixMilli()}
 	g.items = append(g.items, item)
 	g.emit("powerup.spawned", item, now)
 }
@@ -89,6 +120,22 @@ func (g *Game) collectItems(now time.Time) {
 			p.FlameRange = min(rules.Limits.Flame, p.FlameRange+rules.FlameIncrement)
 		case "speed":
 			p.Speed = min(rules.Limits.Speed, p.Speed+rules.SpeedIncrement)
+		case "bomb-push":
+			p.BombPush = true
+		case "bomb-pass":
+			p.BombPass = true
+		case "block-pass":
+			p.BlockPass = true
+		case "detonator":
+			p.Detonator = true
+		case "extra-life":
+			if p.Lives < MaxLives {
+				p.Lives++
+				g.emit("player.life_added", struct {
+					PlayerID string `json:"playerId"`
+					Lives    int    `json:"lives"`
+				}{p.ID, p.Lives}, now)
+			}
 		}
 		g.emit("powerup.collected", struct {
 			Powerup
@@ -96,7 +143,9 @@ func (g *Game) collectItems(now time.Time) {
 			BombCapacity int     `json:"bombCapacity"`
 			FlameRange   int     `json:"flameRange"`
 			Speed        float64 `json:"speed"`
-		}{item, p.ID, p.BombCapacity, p.FlameRange, p.Speed}, now)
+			Abilities
+			Lives int `json:"lives"`
+		}{item, p.ID, p.BombCapacity, p.FlameRange, p.Speed, p.Abilities, p.Lives}, now)
 	}
 	g.items = kept
 }

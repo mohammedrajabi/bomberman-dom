@@ -38,19 +38,35 @@ export function combatRenderer(arena) {
   }
 
   function addBomb(bomb, time) {
-    if (bombNodes.has(bomb.id)) return;
+    const existing = bombNodes.get(bomb.id);
+    if (existing) {
+      if (existing.bombX !== bomb.x || existing.bombY !== bomb.y) {
+        existing.attr("style", `transform:translate3d(calc(${bomb.x} * var(--tile)),calc(${bomb.y} * var(--tile)),0);--fuse:${existing.fuseDuration}ms`);
+        existing.bombX = bomb.x; existing.bombY = bomb.y;
+      }
+      if (existing.triggered !== !!bomb.triggered) {
+        existing.attr("data-triggered", !!bomb.triggered);
+        existing.triggered = !!bomb.triggered;
+      }
+      return;
+    }
+    const duration = Math.max(50, bomb.explodeAt - time);
     const node = element("div")
       .class("combat-bomb")
       .attr("data-bomb-id", bomb.id)
+      .attr("data-manual", !!bomb.manual)
+      .attr("data-triggered", !!bomb.triggered)
       .attr(
         "style",
-        `${tileStyle(bomb)};--fuse:${Math.max(50, bomb.explodeAt - time)}ms`,
+        `transform:translate3d(calc(${bomb.x} * var(--tile)),calc(${bomb.y} * var(--tile)),0);--fuse:${duration}ms`,
       )
       .children(
         element("span").class("bomb-body"),
         element("span").class("bomb-spark"),
       );
     bombs.child(node);
+    node.bombX = bomb.x; node.bombY = bomb.y;
+    node.fuseDuration = duration; node.triggered = !!bomb.triggered;
     bombNodes.set(bomb.id, node);
   }
 
@@ -116,11 +132,12 @@ export function combatRenderer(arena) {
   function updateWarnings(bombs) {
     const next = new Map(bombs.filter(b => b.reach).map(b => [b.id,b]));
     if (next.size === projected.size && [...next].every(([id,b]) =>
+      projected.get(id)?.x === b.x && projected.get(id)?.y === b.y &&
       projected.get(id)?.reach.every((n,i) => n === b.reach[i]))) return;
     projected.clear();
     const indices = new Set();
     for (const [id,b] of next) {
-      projected.set(id,b);
+      projected.set(id,{...b,reach:[...b.reach]});
       const origin = b.y * 15 + b.x;
       indices.add(origin);
       const offsets = [-15,15,-1,1];
@@ -180,6 +197,11 @@ export function combatRenderer(arena) {
       if (event.event === "powerup.collected") removeItem(event.data, true);
       if (event.event === "powerup.destroyed") removeItem(event.data, false);
       if (event.event === "bomb.placed") { addBomb(event.data, event.serverTime); updateWarnings([...projected.values(), event.data]); }
+      if (event.event === "bomb.pushed") {
+        addBomb(event.data, event.serverTime);
+        updateWarnings([...projected.values(), event.data]);
+      }
+      if (event.event === "bomb.detonated") addBomb(event.data, event.serverTime);
       if (event.event === "bomb.exploded") {
         updateWarnings([...projected.values()].filter(b => b.id !== event.data.bombId));
         bombNodes.get(event.data.bombId)?.remove();

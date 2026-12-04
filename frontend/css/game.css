@@ -8,7 +8,7 @@
 .multiplayer[data-playing="true"] footer { display: none; }
 .multiplayer[data-playing="true"] .masthead { padding-bottom: .65rem; }
 .game-layout {
-  --tile: min(44px, calc((100vw - 420px) / 15), calc((100svh - 290px) / 13));
+  --tile: min(44px, calc((100vw - 420px) / 15), calc((100svh - 310px) / 13));
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
   align-items: start;

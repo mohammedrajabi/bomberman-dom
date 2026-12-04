@@ -69,6 +69,21 @@ func (g *Game) movePlayer(p *Player, budget float64) {
 			}
 		}
 		moved := sweep(axis, cross, sign(direction)*budget, h, solid)
+		pushFace := moved
+		if p.BombPush && p.BombPass {
+			collider := *p
+			collider.BombPass = false
+			pushFace = sweep(axis, cross, sign(direction)*budget, h, func(x, y int) bool { return g.solidFor(&collider, x, y) })
+		}
+		if p.BombPush && math.Abs(pushFace-axis)+epsilon < budget {
+			x, y := cross, pushFace
+			if h {
+				x, y = pushFace, cross
+			}
+			if g.pushBomb(p, x, y, direction) {
+				moved = sweep(axis, cross, sign(direction)*budget, h, solid)
+			}
+		}
 		if h {
 			p.X = moved
 		} else {

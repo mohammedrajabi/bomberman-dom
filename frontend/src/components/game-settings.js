@@ -50,11 +50,12 @@ export function gameSettings({
   }
   const controls = section("Controls", "⌨").class("settings-controls");
   for (const [action, keys] of Object.entries(preferences.bindings)) {
+    const label = action === "bomb" ? "Place bomb" : action === "detonate" ? "Detonate" : "Move " + action;
     const row = element("div")
       .class("binding-row")
       .child(
         element("span").text(
-          action === "bomb" ? "Place bomb" : "Move " + action,
+          label,
         ),
       );
     keys.forEach((key, slot) => {
@@ -63,7 +64,7 @@ export function gameSettings({
         .class("secondary compact binding-button")
         .attr(
           "aria-label",
-          (action === "bomb" ? "Place bomb" : "Move " + action) +
+          label +
             " binding " +
             (slot + 1),
         )

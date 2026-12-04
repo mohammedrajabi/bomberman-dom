@@ -24,7 +24,7 @@ export function createPredictor() {
     accept(snapshot, now, true);
   }
   function input(command, now) {
-    if (!base || base.eliminated || !base.connected || command.sequence <= (history.at(-1)?.sequence ?? base.processedSequence)) return;
+    if (!base || base.respawning || base.eliminated || !base.connected || command.sequence <= (history.at(-1)?.sequence ?? base.processedSequence)) return;
     // Bounded replay; if an unresponsive connection exceeds this, authoritative
     // snapshots still correct it and the 250ms horizon prevents runaway motion.
     history.push({ ...command, sentAt: now, at: Math.max(now, history.at(-1)?.at ?? now) });
@@ -71,10 +71,12 @@ export function createPredictor() {
     const p = snapshot.players.find(player => player.id === id);
     if (!p || !Number.isFinite(p.speed) || p.speed <= 0 || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return false;
     const before = initial ? undefined : sample(now);
-    const respawn = base && (base.lives !== p.lives || base.respawning !== p.respawning);
+    const respawn = base && ((base.lifeSequence !== undefined && p.lifeSequence !== undefined
+      ? base.lifeSequence !== p.lifeSequence : base.lives > p.lives) || base.respawning !== p.respawning);
     if (respawn) { history = []; acknowledged = undefined; }
     const changed = respawn || initial || revision !== snapshot.mapRevision || base?.speed !== p.speed ||
       base?.eliminated !== p.eliminated || base?.connected !== p.connected ||
+      base?.bombPass !== p.bombPass || base?.blockPass !== p.blockPass ||
       JSON.stringify(world?.bombs) !== JSON.stringify(snapshot.bombs ?? []);
     const edge = history.find(command => command.sequence === p.processedSequence) ??
       (acknowledged?.sequence === p.processedSequence ? acknowledged : undefined);

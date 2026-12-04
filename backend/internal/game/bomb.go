@@ -7,17 +7,18 @@ import (
 )
 
 type Config struct {
-	Powerups      PowerupConfig
-	Fuse          time.Duration
-	FlameDuration time.Duration
-	Invincibility time.Duration
-	Capacity      int
-	Range         int
-	Lives         int
+	Powerups          PowerupConfig
+	Fuse              time.Duration
+	FlameDuration     time.Duration
+	Invincibility     time.Duration
+	Capacity          int
+	Range             int
+	Lives             int
+	DetonatorLifetime time.Duration
 }
 
 func DefaultConfig() Config {
-	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3}
+	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3, DetonatorLifetime: DefaultDetonatorLifetime}
 }
 
 type Cell struct {
@@ -33,6 +34,8 @@ type Bomb struct {
 	ExplodeAt    int64 `json:"explodeAt"`
 	Range        int   `json:"range"`
 	OwnerPassage bool  `json:"ownerPassage"`
+	Manual       bool  `json:"manual"`
+	Triggered    bool  `json:"triggered"`
 }
 
 func (g *Game) entityID(kind string) string {
@@ -75,6 +78,10 @@ func (g *Game) PlaceBomb(id string, now time.Time) (string, string) {
 		return "bomb_capacity", "Your active bomb capacity is reached."
 	}
 	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange, OwnerPassage: true}
+	if p.Detonator {
+		bomb.Manual = true
+		bomb.ExplodeAt = now.Add(g.Config.DetonatorLifetime).UnixMilli()
+	}
 	g.bombs = append(g.bombs, bomb)
 	g.refreshBlastReach()
 	g.stateSequence++
@@ -97,8 +104,15 @@ func (g *Game) revokePassage() {
 }
 
 func (g *Game) solidFor(p *Player, x, y int) bool {
-	if g.Arena.Solid(x, y) {
+	if x < 0 || y < 0 || x >= g.Arena.Columns || y >= g.Arena.Rows {
 		return true
+	}
+	tile := g.Arena.Tiles[y*g.Arena.Columns+x]
+	if tile == Wall || (tile == Block && !p.BlockPass) {
+		return true
+	}
+	if p.BombPass {
+		return false
 	}
 	for _, bomb := range g.bombs {
 		if bomb.X == x && bomb.Y == y && !(bomb.OwnerID == p.ID && bomb.OwnerPassage) {

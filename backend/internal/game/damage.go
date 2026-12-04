@@ -37,6 +37,7 @@ func (g *Game) damagePlayers(now time.Time) {
 			continue
 		}
 		p.Lives--
+		p.LifeSequence++
 		p.InvincibleUntil = now.Add(g.Config.Invincibility).UnixMilli()
 		g.emit("player.damaged", struct {
 			PlayerID        string `json:"playerId"`

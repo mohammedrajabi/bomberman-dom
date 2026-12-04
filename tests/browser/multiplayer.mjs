@@ -69,16 +69,18 @@ async function key(page, key, down = true) {
   );
 }
 const instrumentation = `
-window.qa={frames:new Set(), fpsFrames:new Set(), loops:new Set(), loopStarts:0, starts:0, sends:0, events:{}, sockets:0, networkMs:[]};
+window.qa={frames:new Set(), fpsFrames:new Set(), loops:new Set(), loopStarts:0, starts:0, sends:0, events:{}, damage:{}, sockets:0, networkMs:[]};
 const NativeSocket=window.WebSocket;
 window.WebSocket=class extends NativeSocket {
   constructor(...args) { super(...args); qa.socket=this;qa.sockets++;
     this.addEventListener("message", e=>{
       const {type,payload}=JSON.parse(e.data);
-      if(type==="game.started") {qa.starts++;qa.match=payload;qa.snapshot=payload}
+      if(type==="session.accepted") qa.playerId=payload.playerId;
+      if(type==="game.started") {qa.starts++;qa.match=payload;qa.snapshot=payload;qa.damage={}}
       if(type==="game.snapshot") qa.snapshot=payload;
       if(type==="lobby.state") qa.lobby=payload;
       if(type==="game.event") qa.events[payload.event]=(qa.events[payload.event]??0)+1;
+      if(type==="game.event" && payload.event==="player.damaged") qa.damage[payload.data.playerId]=(qa.damage[payload.data.playerId]??0)+1;
     });
   }
   send(raw){ if(JSON.parse(raw).type.startsWith("game.")) qa.sends++;return super.send(raw); }
@@ -281,29 +283,29 @@ try {
       assert.equal(await a.evaluate("qa.match.id"), match);
       assert.equal(await a.evaluate("qa.sockets"), 2);
     }
-    // Let three participants take their own three hits. Stagger their final
-    // bombs so the first eliminated client spends time spectating live play.
-    for (let wave = 0; wave < 3; wave++) {
-      const group = wave === 2 ? [a] : [a, b, c];
-      for (const p of group) {
-        await key(p, " ");
-        await key(p, " ", false);
+    // Damage events stay reliable if optional drops add lives or a Detonator.
+    async function damageWave(group) {
+      const counts=await Promise.all(group.map(p=>p.evaluate("qa.damage[qa.playerId]??0")));
+      for(const p of group) {await key(p," ");await key(p," ",false);}
+      await delay(1300); // Let respawn protection expire before manual triggers.
+      for(const p of group) {
+        if(await p.evaluate("qa.snapshot.players.find(p=>p.id===qa.playerId).detonator")) {
+          await key(p,"e");await key(p,"e",false);
+        }
       }
-      await until(d, 'document.querySelector(".combat-bomb")');
-      const remaining = 2 - wave;
-      for (const p of group)
-        await until(
-          p,
-          'qa.snapshot.players.find(p=>p.id===document.querySelector(".game-actor[data-self=true]").dataset.playerId).lives===' +
-            remaining,
-        );
+      await Promise.all(group.map((p,i)=>until(p,"(qa.damage[qa.playerId]??0)>"+counts[i])));
     }
+    for(let wave=0;wave<2;wave++) await damageWave([a,b,c]);
+    for(let wave=0;wave<8 && !(await a.evaluate("qa.snapshot.players.find(p=>p.id===qa.playerId).eliminated"));wave++)
+      await damageWave([a]);
     await until(a, '!document.querySelector(".spectator-notice").hidden');
     const tick = await a.evaluate("qa.snapshot.tick");
     await until(a, "qa.snapshot.tick > " + tick);
-    for (const p of [b, c]) {
-      await key(p, " ");
-      await key(p, " ", false);
+    for(let wave=0;wave<8;wave++){
+      const active=[];
+      for(const p of [b,c]) if(!(await p.evaluate("qa.snapshot.players.find(p=>p.id===qa.playerId).eliminated"))) active.push(p);
+      if(!active.length) break;
+      await damageWave(active);
     }
     for (const p of pages) {
       await p.command("Page.bringToFront");

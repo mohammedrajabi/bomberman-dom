@@ -6,6 +6,7 @@ document.querySelector("main").append(screen.root.node);
 screen.sidebar.child(chat.root);
 let serial = 0;
 window.measure = async (scene) => {
+  const advanced = scene === "advanced";
   const players = ["red", "blue", "green", "yellow"].map((skinId, i) => ({
     id: String(i),
     skinId,
@@ -20,6 +21,7 @@ window.measure = async (scene) => {
     direction: "right",
     inputDirection: "right",
     processedSequence: 0,
+    ...(advanced ? {bombPush:true,bombPass:true,blockPass:true,detonator:true,lifeSequence:0} : {}),
   }));
   if (scene === "spectator")
     Object.assign(players[0], { lives: 0, eliminated: true });
@@ -45,13 +47,13 @@ window.measure = async (scene) => {
     destroyedBlocks: [],
     upgradeLimits: { bomb: 5, flame: 6, speed: 5 },
   };
-  const combat = ["combat", "spectator", "resume"].includes(scene);
+  const combat = ["combat", "spectator", "resume", "advanced"].includes(scene);
   if (combat)
     state.powerups = Array.from({ length: 18 }, (_, i) => ({
       id: "p" + i,
       x: 1 + (i % 12),
       y: 10 + Math.floor(i / 12),
-      type: ["bomb", "flame", "speed"][i % 3],
+      type: (advanced ? ["bomb","flame","speed","bomb-push","bomb-pass","block-pass","detonator","extra-life"] : ["bomb","flame","speed"])[i % (advanced ? 8 : 3)],
     }));
   screen.start(state, "0");
   screen.setActive(true, true);
@@ -91,8 +93,15 @@ window.measure = async (scene) => {
         y: 6,
         reach: [2, 2, 2, 2],
         explodeAt: state.serverTime + 550 + i * 150,
+        manual:advanced,
       }));
       for (const bomb of state.bombs) emit("bomb.placed",bomb);
+    }
+    if (advanced && state.bombs.length && [4,7,10].includes(t%20)) {
+      for(const bomb of state.bombs) {
+        bomb.x += t%20===7 ? -1 : 1;
+        emit("bomb.pushed",bomb);
+      }
     }
     if (combat && t % 20 === 12) {
       state.flames = state.bombs.map((b) => ({

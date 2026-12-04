@@ -36,7 +36,7 @@ func (g *Game) resolveExplosions(now time.Time) {
 	g.flames = active
 	queue := []*Bomb{}
 	for _, bomb := range g.bombs {
-		due := now.UnixMilli() >= bomb.ExplodeAt
+		due := bomb.Triggered || now.UnixMilli() >= bomb.ExplodeAt
 		for _, flame := range g.flames {
 			for _, cell := range flame.Tiles {
 				if cell == bomb.Cell {

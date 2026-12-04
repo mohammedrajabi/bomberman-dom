@@ -13,30 +13,33 @@ type Player struct {
 	home       Point
 	Respawning bool `json:"respawning,omitempty"`
 	Identity
-	X                       float64    `json:"x"`
-	Y                       float64    `json:"y"`
-	Direction               string     `json:"direction"`
-	Moving                  bool       `json:"moving"`
-	Sequence                uint64     `json:"sequence"`
-	ProcessedSequence       uint64     `json:"processedSequence"`
-	InputReceivedAt         int64      `json:"inputReceivedAt"`
-	InputDirection          string     `json:"inputDirection"`
-	Held                    bool       `json:"inputMoving"`
-	TravelDirection         string     `json:"travelDirection"`
-	Speed                   float64    `json:"speed"`
-	PermanentlyDisconnected bool       `json:"permanentlyDisconnected"`
-	Lives                   int        `json:"lives"`
-	Eliminated              bool       `json:"eliminated"`
-	InvincibleUntil         int64      `json:"invincibleUntil"`
-	BombCapacity            int        `json:"bombCapacity"`
-	FlameRange              int        `json:"flameRange"`
-	Stats                   Statistics `json:"stats"`
-	eliminatedAt            int64
-	lastBombRequest         time.Time
-	inputMoving             bool
-	credits                 float64
-	creditTime              time.Time
-	pending                 []timedInput
+	X                       float64 `json:"x"`
+	Y                       float64 `json:"y"`
+	Direction               string  `json:"direction"`
+	Moving                  bool    `json:"moving"`
+	Sequence                uint64  `json:"sequence"`
+	ProcessedSequence       uint64  `json:"processedSequence"`
+	InputReceivedAt         int64   `json:"inputReceivedAt"`
+	InputDirection          string  `json:"inputDirection"`
+	Held                    bool    `json:"inputMoving"`
+	TravelDirection         string  `json:"travelDirection"`
+	Speed                   float64 `json:"speed"`
+	PermanentlyDisconnected bool    `json:"permanentlyDisconnected"`
+	Lives                   int     `json:"lives"`
+	LifeSequence            uint64  `json:"lifeSequence"`
+	Abilities
+	Eliminated          bool       `json:"eliminated"`
+	InvincibleUntil     int64      `json:"invincibleUntil"`
+	BombCapacity        int        `json:"bombCapacity"`
+	FlameRange          int        `json:"flameRange"`
+	Stats               Statistics `json:"stats"`
+	eliminatedAt        int64
+	lastBombRequest     time.Time
+	lastDetonateRequest time.Time
+	inputMoving         bool
+	credits             float64
+	creditTime          time.Time
+	pending             []timedInput
 }
 
 func spawn(identity Identity, index int, now time.Time) *Player {
@@ -58,10 +61,17 @@ func (g *Game) SetConnection(id string, connected, permanent bool) {
 	}
 }
 
-// CurrentLife identifies commands sent before an authoritative respawn.
-func (g *Game) CurrentLife(id string, lives int) bool {
+// Damage advances LifeSequence. Extra Life leaves it unchanged so a pending
+// release is still valid. Lives-only clients retain the previous protocol.
+func (g *Game) CurrentLife(id string, lives *int, sequence *uint64) bool {
 	p := g.find(id)
-	return p != nil && p.Lives == lives
+	if p == nil {
+		return false
+	}
+	if sequence != nil {
+		return p.LifeSequence == *sequence
+	}
+	return lives == nil || p.Lives == *lives
 }
 
 func (g *Game) find(id string) *Player {

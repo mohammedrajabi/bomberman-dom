@@ -70,6 +70,14 @@ test("saved FPS choices override the new default, including old settings records
     true,
   );
 });
+
+test("legacy bindings keep custom controls when adding a conflict-free Detonator key", () => {
+  const old={up:["e","arrowup"],down:["s","arrowdown"],left:["a","arrowleft"],right:["d","arrowright"],bomb:[" "]};
+  const settings=createGamePreferences(storage(JSON.stringify({bindings:old,showFPS:false})));
+  assert.deepEqual(settings.bindings.up,old.up);
+  assert.equal(settings.bindings.detonate[0],"r");
+  assert.equal(settings.showFPS,false);
+});
 test("settings release movement, block gameplay, apply bindings immediately and keep sequence order", () => {
   const target = new EventTarget(),
     page = new EventTarget(),

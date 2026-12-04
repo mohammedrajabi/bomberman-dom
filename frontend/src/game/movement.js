@@ -8,7 +8,10 @@ export function intersects(p, cell) {
 }
 export function solidFor(world, p, x, y) {
   const a = world.arena;
-  if (x < 0 || y < 0 || x >= a.columns || y >= a.rows || a.tiles[y * a.columns + x] !== "empty") return true;
+  if (x < 0 || y < 0 || x >= a.columns || y >= a.rows) return true;
+  const tile = a.tiles[y * a.columns + x];
+  if (tile === "wall" || (tile === "block" && !p.blockPass)) return true;
+  if (p.bombPass) return false;
   return world.bombs.some(b => b.x === x && b.y === y && !(b.ownerId === p.id && b.ownerPassage));
 }
 export function sweep(start, other, delta, h, solid) {
@@ -70,7 +73,7 @@ export function movePlayer(p, budget, world) {
   }
 }
 export function advanceMovement(p, milliseconds, world) {
-  if (!p.inputMoving || p.eliminated || !p.connected || p.permanentlyDisconnected) return;
+  if (!p.inputMoving || p.respawning || p.eliminated || !p.connected || p.permanentlyDisconnected) return;
   while (milliseconds > epsilon) {
     const dt = Math.min(10, milliseconds), x = p.x, y = p.y;
     movePlayer(p, p.speed * dt / 1000, world);

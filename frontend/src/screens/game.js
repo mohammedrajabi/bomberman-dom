@@ -6,6 +6,8 @@ import { createPredictor } from "../game/prediction.js";
 import { combatRenderer } from "../game/combat.js";
 import { createGamePreferences, keyLabel } from "../game/preferences.js";
 import { createFrameMeter } from "../game/frame-meter.js";
+const abilityKinds = [["bombPush","bomb-push","Bomb Push"],["bombPass","bomb-pass","Bomb Pass"],
+  ["blockPass","block-pass","Block Pass"],["detonator","detonator","Detonator"]];
 
 export function gameScreen({ send, onLeave, preferences = createGamePreferences(), getFrameStats, sound = () => {} }) {
   let bindings = preferences.bindings;
@@ -72,6 +74,9 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   let running = false;
   let eliminated = false;
   let localLives;
+  let localLifeSequence;
+  let lifeLimit = 3;
+  let canDetonate = false;
   let awaitingSpawn = false;
   let ended = false;
   let tileNodes = [];
@@ -160,7 +165,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     }
     const hint = ["up","left","down","right"].map(action => keyLabel(bindings[action][0])).join("/");
     const nextHint = !online || !ready ? "Controls paused · awaiting connection" :
-      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : hint + " · Bomb: " + bindings.bomb.map(keyLabel).join("/");
+      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : hint + " · Bomb: " + bindings.bomb.map(keyLabel).join("/") +
+        (canDetonate ? " · " + bindings.detonate.map(keyLabel).join("/") + " — Detonate" : "");
     if (controlHint.get() !== nextHint) {
       controlHint.set(nextHint);
       arena.attr("aria-label", "Game arena. " + nextHint);
@@ -181,11 +187,12 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     if (active && !keyboard) {
       keyboard = createKeyboardController(
         (input) => {
-          if (online && !awaitingSpawn && send("game.input", { ...input, matchId, lives: localLives }) !== false)
+          if (online && !awaitingSpawn && send("game.input", { ...input, matchId, lives: localLives, lifeSequence: localLifeSequence }) !== false)
             prediction.input(input, performance.now());
         },
         { getBindings: () => bindings,
-          onBomb: () => online && !awaitingSpawn && send("game.bomb", { matchId, lives: localLives }) },
+          onBomb: () => online && !awaitingSpawn && send("game.bomb", { matchId, lives: localLives, lifeSequence: localLifeSequence }),
+          onDetonate: () => online && !awaitingSpawn && canDetonate && send("game.detonate", {matchId, lives:localLives, lifeSequence:localLifeSequence}) },
       );
       keyboard.setBlocked(settingsOpen);
     } else if (!active && keyboard) {
@@ -199,9 +206,12 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     combat.snapshot(data);
     ended = data.status === "ended";
     const self = data.players.find((p) => p.id === selfId);
-    const resetKeys = localLives !== self?.lives || awaitingSpawn !== !!self?.respawning;
+    const resetKeys = (localLifeSequence !== undefined && self?.lifeSequence !== undefined
+      ? localLifeSequence !== self.lifeSequence : localLives > self?.lives) || awaitingSpawn !== !!self?.respawning;
     awaitingSpawn = !!self?.respawning;
     localLives = self?.lives;
+    localLifeSequence = self?.lifeSequence;
+    canDetonate = !!self?.detonator;
     eliminated = !!self?.eliminated;
     if (resetKeys)
       keyboard?.resetMovement(!awaitingSpawn && !eliminated && !ended);
@@ -229,16 +239,25 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
         }
       }
       if (row.combat !== flags) {
-        if (row.lifeCount > player.lives) pulse(row.lives);
+        if (row.lifeCount !== undefined && row.lifeCount !== player.lives) pulse(row.lives);
         row.lifeCount = player.lives;
         row.actor
           .attr("data-respawning", !!player.respawning)
           .attr("data-eliminated", !!player.eliminated)
           .attr("data-invincible", player.invincibleUntil > data.serverTime);
         row.lives.text(
-          player.respawning ? "Awaiting safe spawn" : player.eliminated ? "Eliminated" : `Lives: ${player.lives} / 3`,
+          player.respawning ? "Awaiting safe spawn" : player.eliminated ? "Eliminated" : `Lives: ${player.lives} / ${lifeLimit}`,
         );
         row.combat = flags;
+      }
+      const active = abilityKinds.filter(([key]) => player[key]);
+      const abilityKey = active.map(([key]) => key).join("/");
+      if (row.abilityKey !== abilityKey) {
+        row.abilities.clear();
+        for (const [,kind,label] of active)
+          row.abilities.child(element("img").attr("src", `/assets/sprites/up-${kind}.svg`)
+            .attr("alt",label).attr("title",label).attr("width",16).attr("height",16));
+        row.abilityKey = abilityKey;
       }
     }
     reconcile();
@@ -258,6 +277,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       reconcile();
     },
     start(data, id) {
+      lifeLimit = data.maxLives ?? 3;
       limits = data.upgradeLimits;
       selfId = id;
       if (matchId !== data.id) {
@@ -287,6 +307,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
           const status = element("span").class("muted");
           const lives = element("span").class("life-count");
           const upgrades = element("span").class("upgrade-count");
+          const abilities = element("span").class("ability-icons");
           hud.child(
             element("article")
               .attr("data-self", player.id === selfId)
@@ -297,11 +318,12 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
                   status,
                   lives,
                   upgrades,
+                  abilities,
                 ),
               ),
           );
           actors.child(actor);
-          rows.set(player.id, { actor, status, lives, upgrades, phase: rows.size * 137 });
+          rows.set(player.id, { actor, status, lives, upgrades, abilities, phase: rows.size * 137 });
         }
       }
       timeline.reset(data, performance.now());

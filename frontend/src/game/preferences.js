@@ -4,6 +4,7 @@ export const defaultBindings = {
   left: ["a", "arrowleft"],
   right: ["d", "arrowright"],
   bomb: [" "],
+  detonate: ["e"],
 };
 export const keyLabel = (key) =>
   key === " "
@@ -31,7 +32,12 @@ export function createGamePreferences(storage) {
   try {
     storage ??= window.localStorage;
     const saved = JSON.parse(storage.getItem(storageKey));
-    const candidate = saved?.bindings;
+    let candidate = saved?.bindings;
+    if (candidate && !Object.hasOwn(candidate,"detonate")) {
+      const used = Object.values(candidate).flat();
+      const key = [..."erfqzxctgvbhnujmikolpasywd"].find(key => !used.includes(key));
+      candidate = {...candidate,detonate:[key]};
+    }
     const keys = Object.values(candidate ?? {}).flat();
     if (
       Object.keys(candidate ?? {}).length ===

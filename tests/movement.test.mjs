@@ -22,7 +22,7 @@ for (const f of fixtures) test(`shared movement: ${f.name}`, () => {
   const world = { arena:arena(), bombs:f.bomb ? [{...f.bomb}] : [] };
   for (const [x,y] of f.solids ?? []) world.arena.tiles[y*15+x] = "block";
   const p = {id:"0", x:f.x, y:f.y, speed:f.speed, travelDirection:f.travel,
-    connected:true, inputMoving:true};
+    connected:true, inputMoving:true, bombPass:f.bombPass, blockPass:f.blockPass};
   for (const [direction,ms] of f.steps) {
     p.inputDirection = direction; advanceMovement(p, ms, world);
   }
@@ -183,4 +183,35 @@ test("respawn discards unacknowledged motion and snaps buffered remote poses", (
     near(predictor.sample(time).x,11.5);
   }
   assert.equal(predictor.diagnostics().pending,0);
+});
+
+test("Extra Life keeps pending input while a life sequence change clears it", () => {
+  const first=state(0,{lives:3,lifeSequence:0});
+  const predictor=createPredictor(),timeline=createTimeline();
+  predictor.reset(first,"0",0);timeline.reset(first,0);
+  predictor.input({sequence:1,direction:"right",moving:true},10);
+  const life=state(1,{lives:4,lifeSequence:0,x:3.5});
+  predictor.accept(life,50);timeline.push(life,50);
+  assert.equal(predictor.diagnostics().pending,1);
+  assert.ok(predictor.sample(66).x>3.5);
+  const respawn=state(2,{lives:3,lifeSequence:1,x:11.5,y:7.5});
+  predictor.accept(respawn,100);timeline.push(respawn,100);
+  assert.equal(predictor.diagnostics().pending,0);
+  near(predictor.sample(120).x,11.5);
+  near(timeline.sample(120)[0].x,11.5);
+});
+
+test("prediction uses new pass abilities and waits for authoritative pushes", () => {
+  const first=state(0,{lives:3,bombPush:true});
+  first.bombs=[{id:"b",x:4,y:3,ownerId:"other"}];
+  const predictor=createPredictor();predictor.reset(first,"0",0);
+  predictor.input({sequence:1,direction:"right",moving:true},0);
+  near(predictor.sample(100).x,3.7);
+  assert.equal(first.bombs[0].x,4);
+  predictor.accept({...state(1,{bombPush:true,x:3.65}),bombs:[{...first.bombs[0],x:5}]},50);
+  assert.ok(predictor.sample(100).x>3.7);
+  const next={...state(2,{bombPass:true,x:3.7}),bombs:first.bombs};
+  predictor.accept(next,100);
+  predictor.input({sequence:2,direction:"right",moving:true},100);
+  assert.ok(predictor.sample(300).x>4);
 });

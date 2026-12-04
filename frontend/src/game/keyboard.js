@@ -10,7 +10,7 @@ function typing(target) {
 // Last pressed direction wins. Listeners only exist while the game is active.
 export function createKeyboardController(
   send,
-  { target = window, page = document, onBomb = () => {}, getBindings = () => defaultBindings } = {},
+  { target = window, page = document, onBomb = () => {}, onDetonate = () => {}, getBindings = () => defaultBindings } = {},
 ) {
   const held = new Map();
   let sequence = 0;
@@ -18,6 +18,7 @@ export function createKeyboardController(
   let moving = false;
   let movementEnabled = true;
   let spaceHeld = false;
+  let detonateHeld = false;
   let blocked = false;
 
   function update() {
@@ -33,6 +34,7 @@ export function createKeyboardController(
 
   function stop() {
     spaceHeld = false;
+    detonateHeld = false;
     held.clear();
     update();
   }
@@ -40,6 +42,14 @@ export function createKeyboardController(
     if (blocked || typing(event.target)) return;
     const key = bindingKey(event);
     const bindings = getBindings();
+    if (bindings.detonate?.includes(key)) {
+      event.preventDefault();
+      if (!event.repeat && !detonateHeld) {
+        detonateHeld = true;
+        onDetonate();
+      }
+      return;
+    }
     if (bindings.bomb.includes(key)) {
       event.preventDefault();
       if (!event.repeat && !spaceHeld) {
@@ -57,6 +67,10 @@ export function createKeyboardController(
   }
   function keyup(event) {
     const key = event.key.toLowerCase();
+    if (getBindings().detonate?.includes(key)) {
+      detonateHeld = false;
+      return;
+    }
     if (getBindings().bomb.includes(key === "spacebar" ? " " : key)) {
       spaceHeld = false;
       return;

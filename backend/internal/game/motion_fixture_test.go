@@ -13,13 +13,14 @@ func TestSharedMovementFixtures(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fixtures []struct {
-		Name        string
-		X, Y, Speed float64
-		Travel      string
-		Solids      [][2]int
-		Bomb        *Bomb
-		Steps       [][2]json.RawMessage
-		Want        [2]float64
+		Name                string
+		X, Y, Speed         float64
+		Travel              string
+		BombPass, BlockPass bool
+		Solids              [][2]int
+		Bomb                *Bomb
+		Steps               [][2]json.RawMessage
+		Want                [2]float64
 	}
 	if err := json.Unmarshal(data, &fixtures); err != nil {
 		t.Fatal(err)
@@ -29,6 +30,7 @@ func TestSharedMovementFixtures(t *testing.T) {
 			g := openGame()
 			p := g.players[0]
 			p.X, p.Y, p.Speed, p.TravelDirection = f.X, f.Y, f.Speed, f.Travel
+			p.BombPass, p.BlockPass = f.BombPass, f.BlockPass
 			for _, c := range f.Solids {
 				g.Arena.Tiles[c[1]*Columns+c[0]] = Block
 			}

@@ -80,6 +80,7 @@ try {
     "chat",
     "spectator",
     "resume",
+    ...(!revision ? ["advanced"] : []),
   ]) {
     const before = await metrics();
     layers = 0;

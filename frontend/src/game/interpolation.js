@@ -17,7 +17,8 @@ export function createTimeline(delay = 80) {
     const latest = frames.at(-1);
     for (const player of snapshot.players) {
       const old = latest?.players.find(p => p.id === player.id);
-      if (old && (old.lives !== player.lives || old.respawning !== player.respawning)) {
+      if (old && ((old.lifeSequence !== undefined && player.lifeSequence !== undefined
+        ? old.lifeSequence !== player.lifeSequence : old.lives > player.lives) || old.respawning !== player.respawning)) {
         frames = frames.map(frame => ({ ...frame, players: frame.players.map(p => p.id === player.id ? player : p) }));
       }
     }

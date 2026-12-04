@@ -8,7 +8,7 @@ import (
 
 func TestDropWave(t *testing.T) {
 	// Two blasts reach the same block. Across seeds, compare with a reference
-	// draw to check the 30% cutoff and the uniform index, including misses.
+	// draw to check the 30% cutoff and weighted selection, including misses.
 	seen := map[string]bool{}
 	for seed := int64(0); seed < 100; seed++ {
 		g := openGame()
@@ -29,7 +29,15 @@ func TestDropWave(t *testing.T) {
 			}
 			continue
 		}
-		kind := []string{"bomb", "flame", "speed"}[reference.Intn(3)]
+		draw := reference.Intn(100)
+		kind := ""
+		for _, entry := range defaultPowerups().Weights {
+			draw -= entry.Weight
+			if draw < 0 {
+				kind = entry.Type
+				break
+			}
+		}
 		if len(g.items) != 1 || g.items[0].Type != kind || g.items[0].Cell != cell {
 			t.Fatal(seed, g.items)
 		}
@@ -52,7 +60,7 @@ func TestDropWave(t *testing.T) {
 			t.Fatal(count)
 		}
 	}
-	if len(seen) != 3 {
+	if !seen["bomb"] || !seen["flame"] || !seen["speed"] {
 		t.Fatal(seen)
 	}
 }
