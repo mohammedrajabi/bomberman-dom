@@ -203,6 +203,7 @@ export function multiplayerScreen({
         latest.playerCount,
         online,
         latest.rematchDeadline ?? 0,
+        latest.players,
       );
     const destination = started ? "game" : ended ? "results" : "lobby";
     if (destination !== chatLocation) {

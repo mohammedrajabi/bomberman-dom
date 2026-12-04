@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { state } from "../frontend/framework/state.js";
 
-test("results render server votes, allow withdrawal and exit, and count down without starting a match locally", async () => {
+test("results synchronize the player lineup and votes, allow withdrawal and exit, and count down without starting locally", async () => {
   function element(tag) {
     const node = { tag, attrs: {}, nodes: [], events: {}, content: "" };
     const builder = { node };
@@ -18,6 +18,7 @@ test("results render server votes, allow withdrawal and exit, and count down wit
       return builder;
     };
     builder.child = (child) => {
+      child.node.parent = node;
       node.nodes.push(child.node);
       return builder;
     };
@@ -27,6 +28,11 @@ test("results render server votes, allow withdrawal and exit, and count down wit
     };
     builder.clear = () => {
       node.nodes = [];
+      return builder;
+    };
+    builder.remove = () => {
+      const parent = node.parent;
+      if (parent) parent.nodes.splice(parent.nodes.indexOf(node), 1);
       return builder;
     };
     builder.on = (event, fn) => {
@@ -118,4 +124,44 @@ test("results render server votes, allow withdrawal and exit, and count down wit
   assert.equal(play.attrs["aria-pressed"], false);
   assert.equal(nodes.find((n) => n.tag === "h1").content, "DRAW");
   assert.ok(timer.content.includes("19s"));
+  const roster = ["self", "blue", "green", "yellow"].map((id, i) => ({
+    id,
+    nickname: ["Ember", "Cobalt", "Moss", "Volt"][i],
+    skinId: ["red", "blue", "green", "yellow"][i],
+  }));
+  const show = (ready, players = roster) =>
+    screen.update(result, "self", ready, players.length, true, 21000, players);
+  const cards = () =>
+    descendants(screen.root.node).filter(
+      (node) => node.attrs.role === "listitem",
+    );
+  show([]);
+  const original = cards();
+  assert.equal(original.length, 4);
+  assert.equal(original[0].attrs["data-self"], true);
+  assert.ok(descendants(original[0]).some((node) => node.content === "You"));
+  assert.ok(
+    descendants(original[0]).some(
+      (node) => node.attrs["aria-label"] === "Match winner",
+    ),
+  );
+  assert.ok(original.every((node) => node.attrs["data-ready"] === false));
+  show(["self", "blue"]);
+  assert.equal(cards()[0], original[0]);
+  assert.equal(cards()[1], original[1]);
+  assert.equal(original[0].attrs["data-ready"], true);
+  assert.ok(
+    descendants(original[0]).some((node) => node.content === "✓ Ready"),
+  );
+  show(["blue"]);
+  assert.equal(original[0].attrs["data-ready"], false);
+  assert.ok(
+    descendants(original[0]).some((node) => node.content === "Not Ready"),
+  );
+  show(["blue"], roster.slice(0, 2));
+  assert.equal(cards().length, 2);
+  assert.equal(cards()[0], original[0]);
+  assert.equal(cards()[1], original[1]);
+  show(["blue"], roster.slice(0, 2));
+  assert.equal(cards().length, 2);
 });

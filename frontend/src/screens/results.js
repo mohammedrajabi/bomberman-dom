@@ -4,6 +4,11 @@ import { character } from "../components/characters.js";
 export function resultsScreen(send, onExit) {
   const outcome = element("h1");
   const winner = element("div").class("result-winner");
+  const lineup = element("div")
+    .class("results-lineup")
+    .attr("role", "list")
+    .attr("aria-label", "Players in the rematch lobby");
+  const lineupPlayers = new Map();
   const standings = element("tbody");
   const note = element("p").class("rematch-votes").attr("role", "status");
   let matchId;
@@ -58,6 +63,7 @@ export function resultsScreen(send, onExit) {
           element("p").class("eyebrow").text("MATCH COMPLETE"),
           outcome,
           winner,
+          lineup,
           note,
           timer,
           element("div").class("result-actions").children(button, exit),
@@ -85,7 +91,15 @@ export function resultsScreen(send, onExit) {
       );
       button.attr("disabled", !online || !remaining);
     },
-    update(result, selfId, returned, total, connected, voteDeadline) {
+    update(
+      result,
+      selfId,
+      returned,
+      total,
+      connected,
+      voteDeadline,
+      players = result?.standings ?? [],
+    ) {
       if (!result) return;
       if (matchId !== result.matchId) {
         matchId = result.matchId;
@@ -97,15 +111,14 @@ export function resultsScreen(send, onExit) {
         root.attr("data-outcome", label);
         outcome.text(label.toUpperCase());
         winner.clear();
+        lineup.clear();
+        lineupPlayers.clear();
         standings.clear();
         const champion = result.standings.find(
           (player) => player.id === result.winnerId,
         );
         if (champion) {
-          winner.children(
-            character(champion.skinId),
-            element("p").text(`${champion.nickname} wins!`),
-          );
+          winner.children(element("p").text(`${champion.nickname} wins!`));
         } else {
           winner.child(element("p").text("No active players remain."));
         }
@@ -125,6 +138,54 @@ export function resultsScreen(send, onExit) {
                 element("td").text(player.stats.bombsPlaced),
               ),
           );
+        }
+      }
+      const present = new Set(players.map((player) => player.id));
+      for (const [id, entry] of lineupPlayers) {
+        if (!present.has(id)) {
+          entry.card.remove();
+          lineupPlayers.delete(id);
+        }
+      }
+      for (const player of players) {
+        let entry = lineupPlayers.get(player.id);
+        if (!entry) {
+          const avatar = element("div")
+            .class("lineup-avatar")
+            .child(character(player.skinId));
+          if (player.id === result.winnerId)
+            avatar.child(
+              element("span")
+                .class("lineup-crown")
+                .attr("role", "img")
+                .attr("aria-label", "Match winner")
+                .text("♛"),
+            );
+          const name = element("div")
+            .class("lineup-name")
+            .child(
+              element("strong")
+                .attr("title", player.nickname)
+                .text(player.nickname),
+            );
+          if (player.id === selfId)
+            name.child(element("span").class("lineup-you").text("You"));
+          const status = element("span").class("lineup-status");
+          const card = element("article")
+            .class("lineup-player")
+            .attr("role", "listitem")
+            .attr("data-player-id", player.id)
+            .attr("data-self", player.id === selfId)
+            .children(avatar, name, status);
+          entry = { card, status };
+          lineupPlayers.set(player.id, entry);
+          lineup.child(card);
+        }
+        const ready = returned.includes(player.id);
+        if (entry.ready !== ready) {
+          entry.card.attr("data-ready", ready);
+          entry.status.text(ready ? "✓ Ready" : "Not Ready");
+          entry.ready = ready;
         }
       }
       online = connected;

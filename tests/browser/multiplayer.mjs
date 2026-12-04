@@ -308,6 +308,12 @@ try {
     for (const p of pages) {
       await p.command("Page.bringToFront");
       await until(p, '!document.querySelector(".results-layout").hidden');
+      assert.equal(await p.evaluate('document.querySelectorAll(".lineup-player").length'),4);
+      assert.equal(await p.evaluate('document.querySelectorAll(".lineup-player[data-self=true] .lineup-you").length'),1);
+      assert.equal(await p.evaluate('document.querySelectorAll(".lineup-crown").length'),1);
+      assert.deepEqual(await p.evaluate('[...document.querySelectorAll(".lineup-avatar img")].map(n=>n.src.split("/").pop())'),
+        ["red.svg","blue.svg","green.svg","yellow.svg"]);
+      await p.evaluate('qa.lineupCard=document.querySelector(".lineup-player");qa.lineupOther=document.querySelectorAll(".lineup-player")[3]');
       assert.ok(await p.evaluate('[...document.querySelectorAll(".result-actions button,.rematch-countdown")].every(n=>{const r=n.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight})'),
         "Rematch decision controls visible without scrolling");
       assert.equal(
@@ -338,13 +344,23 @@ try {
     if(round===1) {
       await button(a,"Play Again");
       await Promise.all(pages.map(p=>until(p,'document.querySelector(".rematch-votes").textContent.includes("1 / 4")')));
+      for(const p of pages) {
+        assert.equal(await p.evaluate('document.querySelector(".lineup-player").dataset.ready'),"true");
+        assert.equal(await p.evaluate('document.querySelector(".lineup-player")===qa.lineupCard'),true);
+      }
       await button(a,"✓ Play Again");
       await until(a,'document.querySelector(".rematch-votes").textContent.includes("0 / 4")');
+      await Promise.all(pages.map(p=>until(p,'document.querySelector(".lineup-player").dataset.ready==="false"')));
       for (const p of pages) await button(p,"Play Again");
       await until(a,'!document.querySelector(".lobby-grid").hidden');
       await inspectSettings(a,"returned-lobby");
     } else {
-      for (const p of pages) await button(p,"Exit");
+      await button(a,"Exit");
+      await Promise.all([b,c,d].map(p=>until(p,'document.querySelectorAll(".lineup-player").length===3')));
+      for(const p of [b,c,d]) assert.equal(await p.evaluate('document.querySelectorAll(".lineup-player")[2]===qa.lineupOther'),true);
+      await button(b,"Exit");
+      await Promise.all([c,d].map(p=>until(p,'document.querySelectorAll(".lineup-player").length===2')));
+      await button(c,"Exit");
       for (const [i,p] of pages.entries()) {
         await until(p,'!document.querySelector(".registration").hidden');
         assert.equal(await p.evaluate('document.querySelector("#join-nickname").value'),"Runner"+i);

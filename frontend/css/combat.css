@@ -254,3 +254,36 @@
 }
 .rematch-votes { color:#c9d5ed; font-weight:bold; margin-top:1.25rem; }
 @media(max-width:500px) { .result-actions button { flex:1; min-width:8rem; } }
+
+.results-lineup {
+  display:flex; align-items:flex-end; justify-content:center;
+  gap:clamp(.4rem,2vw,1.5rem); padding:.6rem .4rem .8rem;
+  background:linear-gradient(180deg,#141b30,#24334a);
+  border-block:1px solid #465674;
+}
+.lineup-player {
+  flex:1 1 0; max-width:150px; min-width:0;
+  padding:.25rem; border:1px solid transparent; border-radius:2px;
+}
+.lineup-player[data-self="true"] { border-color:#789965; background:#263b393b; }
+.lineup-avatar { position:relative; display:flex; align-items:flex-end; justify-content:center; height:80px; margin-bottom:.65rem; }
+.lineup-avatar::after { content:""; position:absolute; bottom:-4px; width:70%; max-width:75px; height:9px; border-radius:50%; background:#10182d; border:1px solid #627393; }
+.lineup-avatar .character { position:relative; z-index:1; animation:lineup-idle 2.4s steps(1,end) infinite; }
+.lineup-crown { position:absolute; top:-2px; left:50%; transform:translateX(-50%); color:#ffce63; font-size:1.2rem; line-height:1; z-index:2; }
+.lineup-name { display:flex; gap:.3rem; justify-content:center; align-items:center; min-width:0; font-size:.8rem; }
+.lineup-name strong { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lineup-you { flex-shrink:0; color:#c8ffa5; font-size:.65rem; border:1px solid #66865c; padding:1px 3px; }
+.lineup-status { display:block; margin-top:.35rem; font-size:.75rem; color:#b6c2d8; }
+.lineup-player[data-ready="true"] .lineup-status { color:#a1f771; }
+.lineup-player[data-ready="true"] .lineup-avatar::after { background:#263f31; border-color:#a1f771; }
+.results-panel .result-winner { margin:.6rem 0; padding:.4rem; }
+.results-panel .result-winner p { margin:.25rem 0; }
+.results-panel h1 { margin:.65rem 0; }
+.results-panel .rematch-countdown { margin:.75rem 0 1rem; padding:.75rem; }
+@keyframes lineup-idle { 0%,88%,100% {transform:translateY(0)} 94% {transform:translateY(-2px)} }
+@media(prefers-reduced-motion:reduce) { .lineup-avatar .character { animation:none; } }
+@media(max-width:500px) {
+  .results-lineup { gap:.25rem; padding-inline:0; }
+  .lineup-name { flex-wrap:wrap; align-content:center; height:2rem; font-size:.7rem; }
+  .lineup-status { font-size:.65rem; }
+}
