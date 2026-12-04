@@ -31,6 +31,22 @@ test("Mute all disables the other audio controls and keeps their saved values", 
   assert.ok(others.every((input) => !input.disabled));
 });
 
+test("switching a sound off locks only its own volume bar", () => {
+  const { audio, master, others, toggle } = build({ musicEnabled: false });
+  const [effects, effectsVolume, music, musicVolume] = others;
+  assert.deepEqual(others.map((input) => input.disabled), [false, false, false, true]);
+  toggle(effects, false);
+  assert.equal(audio.settings.effectsEnabled, false);
+  assert.equal(audio.settings.effects, 0.7);
+  assert.deepEqual(others.map((input) => input.disabled), [false, true, false, true]);
+  toggle(music, true);
+  assert.deepEqual(others.map((input) => input.disabled), [false, true, false, false]);
+  // Unmuting keeps the volume bar of a sound that is still off locked.
+  toggle(master, true);
+  toggle(master, false);
+  assert.ok(effectsVolume.disabled && !musicVolume.disabled);
+});
+
 test("a saved mute starts locked and reopening follows changes made elsewhere", () => {
   const { ui, audio, others } = build({ muted: true });
   assert.ok(others.every((input) => input.disabled));

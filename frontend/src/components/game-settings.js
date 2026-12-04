@@ -112,15 +112,16 @@ export function gameSettings({
   const audioFields = section("Audio", "♫");
   const refreshAudio = [];
   if (audio) {
-    // Mute all locks the other audio controls; their saved values are kept.
-    const muteLocked = [];
-    const syncMuteLock = () => {
-      for (const control of muteLocked)
-        control.attr("disabled", audio.settings.muted);
+    // Mute all locks the other audio controls, and a sound that is switched
+    // off locks its own volume bar. Saved values are kept either way.
+    const locks = [];
+    const syncAudioLocks = () => {
+      for (const { control, locked } of locks)
+        control.attr("disabled", locked());
     };
     const master = toggle("Mute all", audio.settings.muted, (value) => {
       audio.set({ muted: value });
-      syncMuteLock();
+      syncAudioLocks();
     });
     audioFields.child(master.row);
     refreshAudio.push(() => master.input.checked(audio.settings.muted));
@@ -129,9 +130,10 @@ export function gameSettings({
       ["music", "Background music"],
     ]) {
       const enabled = key + "Enabled";
-      const check = toggle(label, audio.settings[enabled], (value) =>
-        audio.set({ [enabled]: value }),
-      );
+      const check = toggle(label, audio.settings[enabled], (value) => {
+        audio.set({ [enabled]: value });
+        syncAudioLocks();
+      });
       const number = element("output").text(
         Math.round(audio.settings[key] * 100) + "%",
       );
@@ -155,10 +157,13 @@ export function gameSettings({
         slider.value(String(Math.round(audio.settings[key] * 100)));
         number.text(Math.round(audio.settings[key] * 100) + "%");
       });
-      muteLocked.push(check.input, slider);
+      locks.push(
+        { control: check.input, locked: () => audio.settings.muted },
+        { control: slider, locked: () => audio.settings.muted || !audio.settings[enabled] },
+      );
     }
-    syncMuteLock();
-    refreshAudio.push(syncMuteLock);
+    syncAudioLocks();
+    refreshAudio.push(syncAudioLocks);
   } else audioFields.child(element("p").text("Audio is unavailable."));
   const fps = toggle("Show FPS", preferences.showFPS, (value) => {
     preferences.setFPS(value);
