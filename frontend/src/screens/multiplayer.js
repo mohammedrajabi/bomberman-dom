@@ -99,19 +99,27 @@ export function multiplayerScreen({
       select.child(element("option").attr("value", value).text(name));
     return select;
   }
-  const mode = choice("Game mode", [["ffa","Free-for-All"],["solo","Solo vs AI"],["coop","Co-Op vs AI"]]);
   const difficulty = choice("AI difficulty", [["easy","Easy"],["normal","Normal"],["hard","Hard"]]);
-  function selectMode() {
-    send("lobby.mode_select", {mode:mode.node.value, difficulty:difficulty.node.value});
+  function selectMode(mode) {
+    send("lobby.mode_select", {mode, difficulty:difficulty.node.value});
   }
-  mode.on("change", selectMode);
-  difficulty.on("change", selectMode);
+  const modes = [["ffa","Free-for-All","2–4 rivals"],["solo","Solo vs AI","You vs bots"],["coop","Co-Op vs AI","Team vs bots"]]
+    .map(([mode, name, hint]) => ({
+      mode,
+      button: element("button").attr("type","button").attr("data-mode", mode)
+        .children(element("strong").text(name), element("small").text(hint))
+        .on("click", () => { if (mode !== selectedMode) selectMode(mode); }),
+    }));
+  let selectedMode = "ffa";
+  difficulty.on("change", () => selectMode(selectedMode));
   const soloStart = element("button").attr("type","button").text("Start Solo Match")
     .on("click", () => send("lobby.start_solo", {}));
   const aiPreview = element("div").class("player-row").children(character("relay"), element("strong").text("Relay [AI]"));
   const difficultyField = element("label").children(element("span").text("AI difficulty"), difficulty);
   mapPanel.child(element("div").class("mode-settings").children(
-    element("label").children(element("span").text("Game mode"), mode),
+    element("span").attr("id", "game-mode-label").text("Game mode"),
+    element("div").class("mode-choices").attr("role", "group").attr("aria-labelledby", "game-mode-label")
+      .children(...modes.map((m) => m.button)),
     difficultyField, aiPreview, soloStart));
   const chat = chatPanel((text) => {
     if (send("chat.send", { text })) chat.pending(text);
@@ -304,8 +312,9 @@ export function multiplayerScreen({
     }
     const selected = latest.mode ?? "ffa";
     const locked = !online || !self || latest.leaderId !== currentId || !!latest.match || latest.rematching;
-    mode.node.value = selected;
-    mode.attr("disabled", locked);
+    selectedMode = selected;
+    for (const { mode, button } of modes)
+      button.attr("aria-pressed", mode === selected).attr("disabled", locked);
     difficulty.node.value = latest.difficulty ?? "normal";
     difficulty.attr("disabled", locked);
     difficultyField.attr("hidden", selected==="ffa");

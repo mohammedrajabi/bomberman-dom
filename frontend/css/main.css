@@ -155,7 +155,7 @@ button {
 }
 
 /* Primary actions read like a title-screen menu entry. */
-button:not(.secondary, .skin-card, .binding-button, .map-choices button) {
+button:not(.secondary, .skin-card, .binding-button, .map-choices button, .mode-choices button) {
   font-family: var(--pixel);
   font-weight: normal;
   font-size: .75rem;
@@ -351,6 +351,10 @@ input[aria-invalid=true] { border-color:var(--warn); }
 .settings-volume > span { grid-column:1 / -1; color:var(--muted); font-size:.75rem; }
 .settings-volume input { padding:0; margin:0; accent-color:var(--accent); cursor:pointer; }
 .settings-volume output { text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
+/* Controls locked by Mute all. */
+.settings-toggle:has(input:disabled), .settings-volume:has(input:disabled) { opacity:.45; cursor:default; }
+.settings-toggle input:disabled, .settings-volume input:disabled { cursor:default; }
+.settings-toggle:hover input:disabled { border-color:var(--panel-border); }
 .settings-feedback { color:var(--warn); min-height:1.5em; margin:.75rem 0 0; }
 .game-settings > .muted { margin:.4rem 0 0; font-size:.75rem; }
 @media(max-width:650px) {
@@ -377,3 +381,12 @@ input[aria-invalid=true] { border-color:var(--warn); }
 .mode-settings {display:grid;gap:.65rem;margin-top:1rem;}
 .mode-settings label {display:grid;gap:.3rem;color:var(--text-soft);font-size:.875rem;}
 .mode-settings select {font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--panel-border);padding:.45rem;}
+.mode-settings > span {color:var(--text-soft);font-size:.875rem;}
+.mode-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;}
+.mode-choices button {display:grid;gap:.35rem;justify-items:center;padding:.7rem .4rem;background:var(--panel-2);color:var(--text-soft);border-color:var(--panel-border);box-shadow:none;}
+.mode-choices strong {font-family:var(--pixel);font-weight:normal;font-size:.55rem;line-height:1.5;}
+.mode-choices small {color:var(--muted);font-size:.75rem;}
+.mode-choices button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);background:var(--select);}
+.mode-choices button:hover:not(:disabled) {border-color:var(--cyan);}
+.mode-choices button[aria-pressed="true"]:disabled {opacity:.8;}
+@media (max-width:420px) {.mode-choices {grid-template-columns:1fr;}}

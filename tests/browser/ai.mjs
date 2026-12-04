@@ -27,12 +27,12 @@ try {
   await page.evaluate(`document.querySelector("#join-nickname").value="Runner${i}";document.querySelectorAll(".registration .skin-card")[${i}].click();document.querySelector(".registration form").requestSubmit()`);
   await until(page,'!document.querySelector(".lobby-grid").hidden');
   if(i===0){
-   await page.evaluate(`const sel=document.querySelector('select[aria-label="Game mode"]');sel.value="${mode}";sel.dispatchEvent(new Event("change"))`);
+   await page.evaluate(`document.querySelector('.mode-choices button[data-mode="${mode}"]').click()`);
    await until(page,'!document.querySelector(".mode-settings .player-row").hidden');
   }
  }
  const lead=pages[0];
- if(mode==="solo")await lead.evaluate('document.querySelector(".mode-settings button").click()');
+ if(mode==="solo")await lead.evaluate('document.querySelector(".mode-settings > button").click()');
  await Promise.all(pages.map(p=>until(p,'window.snap?.players.some(p=>p.ai)')));
  const initial=await lead.evaluate("started");
  assert.equal(initial.mode,mode);assert.equal(initial.players.length,pages.length+1);
@@ -76,7 +76,7 @@ try {
   await p.evaluate('document.querySelector(".result-actions button").click()');
  }
  for(const p of pages)await until(p,'!document.querySelector(".lobby-grid").hidden');
- if(mode==="solo")await lead.evaluate('document.querySelector(".mode-settings button").click()');
+ if(mode==="solo")await lead.evaluate('document.querySelector(".mode-settings > button").click()');
  for(const p of pages) {
   await until(p,"window.started.id!=="+JSON.stringify(initial.id));
   assert.ok(await p.evaluate("started.players.every(p=>p.lives===3 && !p.detonator && !p.bombPush && p.stats.bombsPlaced===0) && !started.bombs.length"));
