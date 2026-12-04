@@ -6,6 +6,13 @@
   gap: .6rem;
 }
 .multiplayer[data-playing="true"] footer { display: none; }
+/* Matches show the sky frozen and dimmed as one ordinary background, so the
+   fixed menu backdrop layers are not composited on every gameplay frame. */
+.multiplayer[data-playing="true"] {
+  background: linear-gradient(var(--backdrop), var(--backdrop)), url("../assets/ui/sky.svg") center bottom / cover no-repeat var(--sky-top);
+}
+.multiplayer[data-playing="true"]::before, .multiplayer[data-playing="true"]::after,
+body:has(.multiplayer[data-playing="true"])::before { display: none; }
 .multiplayer[data-playing="true"] .masthead { padding-bottom: .65rem; }
 .game-layout {
   --tile: min(44px, calc((100vw - 620px) / 15), calc((100svh - 310px) / 13));
@@ -18,8 +25,8 @@
 .game-stage { min-width: 0; display: flex; align-items: center; flex-direction: column; gap: .6rem; }
 .game-hud { display: grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap: .5rem; width: 100%; }
 .game-hud article > div { min-width:0; flex:1; }
-.game-hud article { display: flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border: 1px solid #475171; min-width: 0; }
-.game-hud article[data-self="true"] { border-color: #a1f771; }
+.game-hud article { display: flex; align-items: center; gap: .4rem; padding: .2rem .6rem; border: 1px solid var(--panel-border); min-width: 0; }
+.game-hud article[data-self="true"] { border-color: var(--accent); }
 .game-hud strong, .game-hud span { display: block; font-size: .875rem; overflow-wrap: anywhere; }
 .game-hud .character { width: 24px; height: 32px; }
 .game-arena {
@@ -54,8 +61,8 @@
 .game-actor[data-permanent="true"] { opacity: .25; }
 .actor-name { position: absolute; bottom: 100%; font-size: .875rem; color: #fff; background: #101427dc; padding: 0 .2rem; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
 /* The local player's tag uses the same lime accent as their HUD card. */
-.game-actor[data-self="true"] .actor-name { color: #101427; background: #a0f77186; font-weight: 700; }
-.game-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap; font-size: .875rem; color: #c2cce6; }
+.game-actor[data-self="true"] .actor-name { color: var(--accent-ink); background: #ffd23fb3; font-weight: 700; }
+.game-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap; font-size: .875rem; color: var(--text-soft); }
 .game-sidebar { min-width: 0; }
 .game-layout .chat-panel { height: calc(100svh - 155px); padding: 1rem; }
 .game-layout .chat-log { height: auto; flex: 1; min-height: 0; }
@@ -107,10 +114,10 @@
   .game-actor[data-pose="step-a"] .actor-sprite { background-position-x:calc((var(--facing) + 1) * 100% / 11); }
   .game-actor[data-pose="step-b"] .actor-sprite { background-position-x:calc((var(--facing) + 2) * 100% / 11); }
 }
-.game-hud article { background:#191f39; border-radius:2px; }
+.game-hud article { background:var(--panel); border-radius:2px; }
 .game-hud strong { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .game-hud .life-count { font-weight:700; }
-.game-layout[data-online="false"] .game-controls { color:#ffce63; }
+.game-layout[data-online="false"] .game-controls { color:var(--warn); }
 @media (prefers-reduced-motion:reduce) {
   .game-actor .actor-sprite { animation:none; }
 }
@@ -124,19 +131,19 @@
 
 /* Fixed rail and slots keep notification changes out of arena layout. */
 .powerup-notifications { min-width:0; height:calc(100svh - 170px); display:flex; flex-direction:column; gap:.6rem; }
-.powerup-notifications > .eyebrow { font-size:.7rem; color:#b6c2d8; }
+.powerup-notifications > .eyebrow { font-size:.7rem; color:var(--muted); }
 .powerup-notification-list { position:relative; flex:1; min-height:0; overflow:auto; overflow-x:hidden; }
 .powerup-notification-slot { position:absolute; top:0; left:0; width:100%; height:132px; transform:translateY(calc(var(--slot) * 140px)); transition:transform .2s ease; }
 .powerup-notification-card {
-  --notice-color:#a1f771;
+  --notice-color:var(--accent);
   position:relative; height:100%; display:flex; align-items:flex-start; gap:.5rem;
-  padding:.7rem .6rem; overflow:hidden; background:#191f39; border:1px solid #475171;
+  padding:.7rem .6rem; overflow:hidden; background:var(--panel); border:1px solid var(--panel-border);
   border-left:3px solid var(--notice-color); border-radius:3px;
   animation:powerup-notice-in .2s ease-out both;
 }
 .powerup-notification-card img { flex-shrink:0; image-rendering:pixelated; }
-.powerup-notification-card strong { display:block; color:#f3f5ff; font-size:.8rem; line-height:1.3; }
-.powerup-notification-card p { margin:.35rem 0 0; color:#bec9e1; font-size:.75rem; line-height:1.4; }
+.powerup-notification-card strong { display:block; color:var(--text); font-size:.8rem; line-height:1.3; }
+.powerup-notification-card p { margin:.35rem 0 0; color:var(--muted); font-size:.75rem; line-height:1.4; }
 .powerup-notification-card[data-kind="bomb"] { --notice-color:#93dbff; }
 .powerup-notification-card[data-kind="flame"] { --notice-color:#ffa264; }
 .powerup-notification-card[data-kind="speed"] { --notice-color:#eeda71; }
