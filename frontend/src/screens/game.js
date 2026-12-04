@@ -41,12 +41,17 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     .class("game-layout")
     .attr("hidden", true)
     .children(
-      notifications.root,
+      // Left: map, player cards and the power-up feed; middle: the arena.
       element("div")
-        .class("game-stage")
+        .class("panel game-info")
         .children(
           element("div").class("game-hud-bar").child(title),
           hud,
+          notifications.root,
+        ),
+      element("div")
+        .class("game-stage")
+        .children(
           spectator,
           arena,
           element("div")

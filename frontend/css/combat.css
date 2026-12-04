@@ -83,7 +83,7 @@
 }
 
 .game-stage:has(.spectator-notice:not([hidden])) {
-  --tile: min(44px, calc((100vw - 620px)/15), calc((100svh - 325px)/13));
+  --tile: min(56px, calc((100vw - 660px)/15), calc((100svh - 210px)/13));
 }
 
 .results-layout {
@@ -168,7 +168,7 @@
   }
 
   .game-stage:has(.spectator-notice:not([hidden])) {
-    --tile: min(40px, calc((100vw - 180px)/15), calc((100svh - 465px)/13));
+    --tile: min(40px, calc((100vw - 180px)/15), calc((100svh - 370px)/13));
   }
 
   .game-hud .life-count {
