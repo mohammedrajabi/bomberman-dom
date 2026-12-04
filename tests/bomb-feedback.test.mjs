@@ -33,7 +33,7 @@ test("expected bomb rejections stay silent while later attempts and unexpected e
   const error = code => transport.onMessage({
     type: "server.error", payload: { code, message: code + " message" },
   });
-  for (const code of ["bomb_capacity", "bomb_tile_occupied", "bomb_rate_limited", "respawning"]) {
+  for (const code of ["bomb_capacity", "bomb_tile_occupied", "invalid_bomb_tile", "bomb_rate_limited", "respawning"]) {
     for (let i = 0; i < 3; i++) {
       assert.equal(ui.send("game.bomb", { matchId: "match", lives: 3 }), true);
       error(code);
@@ -41,10 +41,8 @@ test("expected bomb rejections stay silent while later attempts and unexpected e
   }
   assert.deepEqual(feedbackChanges, []);
   assert.equal(ui.send("game.bomb", { matchId: "match", lives: 3 }), true);
-  assert.equal(sent.length, 13);
+  assert.equal(sent.length, 16);
   assert.equal(sent.at(-1).type, "game.bomb");
-  error("invalid_bomb_tile");
-  assert.equal(ui.feedback.get(), "invalid_bomb_tile message");
   error("unknown_error");
   assert.equal(ui.feedback.get(), "unknown_error message");
   error("invalid_input");
