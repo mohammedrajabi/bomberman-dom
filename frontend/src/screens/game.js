@@ -120,7 +120,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
         row.actor.attr("style", `transform: ${transform}`);
         row.x = player.x; row.y = player.y;
       }
-      const facing = player.moving && player.travelDirection ? player.travelDirection : player.direction;
+      const facing = player.moving ? player.strideDirection || player.travelDirection || player.direction : player.direction;
       if (row.direction !== facing) {
         row.direction = facing;
         row.actor.attr("data-direction", row.direction);
@@ -358,6 +358,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       keyboard?.stop();
     },
     setActive(value, connected) {
+      const entering = value && !visible;
       if (visible && !value) notifications.clear();
       if (visible && !value) combat.clear();
       if (visible && ready && !connected && confirmed) draw(confirmed);
@@ -368,6 +369,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
         prediction.clear();
       }
       root.attr("hidden", !visible);
+      if (entering && !settingsOpen) arena.focus();
       reconcile();
     },
     reset() {

@@ -49,7 +49,7 @@
 }
 .arena-actors { position: absolute; inset: 0; pointer-events: none; }
 .game-actor { position: absolute; top: 0; left: 0; width: var(--tile); height: var(--tile); display: flex; align-items: center; justify-content: center; will-change: transform; }
-.game-actor .character { width: calc(var(--tile) * .72); height: calc(var(--tile) * .96); filter: drop-shadow(0 3px 0 #00000066); }
+.game-actor .character { filter: drop-shadow(0 3px 0 #00000066); }
 .game-actor[data-self="true"]::after { content: ""; position: absolute; bottom: 0; width: 50%; height: 3px; background: #a1f771; }
 .game-actor[data-connected="false"] { opacity: .5; }
 .game-actor[data-permanent="true"] { opacity: .25; }
@@ -79,8 +79,11 @@
 .game-actor .actor-sprite {
   --row: 0%;
   --facing: 0;
-  width: calc(var(--tile) * .72);
-  height: calc(var(--tile) * .96);
+  /* Each 12 x 16 frame has transparent margins around the character. */
+  width: 112%;
+  height: 116%;
+  flex: none;
+  align-self: flex-end;
   background: url("../assets/sprites/arena-actors.svg") no-repeat;
   background-size: 1200% 600%;
   background-position: calc(var(--facing) * 100% / 11) var(--row);

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { openBrowser } from "./chrome.mjs";
+import { checkWalking } from "./walking.mjs";
 
 const browser = await openBrowser(),
   pages = [],
@@ -193,7 +194,7 @@ try {
   await phase("block-pass");
   await all("qa.state.players[0].blockPass");
   await hold(a, "d", 900);
-  await all("qa.state.players[0].x>=5.69 && qa.state.players[0].x<=5.700001");
+  await all("qa.state.players[0].x>=5.499999 && qa.state.players[0].x<=5.500001");
   assert.equal(
     await a.evaluate(
       'document.querySelectorAll(".arena-tile")[49].classList.contains("tile-block")',
@@ -222,6 +223,13 @@ try {
   console.log(
     "Extra Life HUD, manual fuse capture and manual chain reactions verified.",
   );
+
+  await phase("speed");
+  await all("qa.state.players[0].speed > 3 && !qa.state.powerups.length");
+  await press(a, " ");
+  await all("qa.state.players[0].lifeSequence === 1 && !qa.state.players[0].respawning");
+  await all("qa.state.players[0].speed > 3");
+  await checkWalking(a, "speed pickup retained after respawn");
 
   await phase("reset");
   await all(

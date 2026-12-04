@@ -152,7 +152,7 @@ func TestCollisionAndBoundaries(t *testing.T) {
 			g.Arena.Tiles[3*Columns+4] = tile
 			input(t, g, 1, "right", true)
 			ticks(g, 40)
-			near(t, p.X, 3.7)
+			near(t, p.X, 3.5)
 			near(t, p.Y, 3.5)
 			if p.Moving || !g.Arena.fits(p.X, p.Y) {
 				t.Fatal("player intersects obstacle or keeps moving at wall")
@@ -162,7 +162,7 @@ func TestCollisionAndBoundaries(t *testing.T) {
 	for _, tc := range []struct {
 		direction string
 		x, y      float64
-	}{{"left", 1.3, 6.5}, {"right", 13.7, 6.5}, {"up", 7.5, 1.3}, {"down", 7.5, 11.7}} {
+	}{{"left", 1.5, 6.5}, {"right", 13.5, 6.5}, {"up", 7.5, 1.5}, {"down", 7.5, 11.5}} {
 		g := openGame()
 		p := g.players[0]
 		p.X, p.Y = 7.5, 6.5
@@ -174,7 +174,7 @@ func TestCollisionAndBoundaries(t *testing.T) {
 	// A large swept displacement must not tunnel through a one-tile block.
 	g := openGame()
 	g.Arena.Tiles[3*Columns+4] = Block
-	near(t, g.Arena.sweep(3.5, 3.5, 8, true), 3.7)
+	near(t, g.Arena.sweep(3.5, 3.5, 8, true), 3.5)
 }
 
 func TestStopTurnAndNoDiagonalAdvantage(t *testing.T) {

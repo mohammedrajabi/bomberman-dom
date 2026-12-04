@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { openBrowser } from "./chrome.mjs";
+import { checkWalking } from "./walking.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -177,7 +178,7 @@ try {
   const samples = [];
   await button(a,"⚙ Settings");
   await a.evaluate("qa.settingsPanel=document.querySelector('.game-settings')");
-  for (let round = 1; round <= 2; round++) {
+  for (let round = 1; round <= 3; round++) {
     await Promise.all(
       pages.map((p) =>
         until(
@@ -232,6 +233,8 @@ try {
       await inspectSettings(a,"gameplay");
       console.log("Settings passed key capture, conflicts, input blocking, Escape, reset and FPS without arena layout shift.");
     }
+    assert.equal(await a.evaluate('document.querySelector(".game-settings").open'), false);
+    await checkWalking(a, "FFA match " + round);
     for (const [width, height] of [
       [1024, 768],
       [1366, 768],
@@ -356,6 +359,9 @@ try {
       for (const p of pages) await button(p,"Play Again");
       await until(a,'!document.querySelector(".lobby-grid").hidden');
       await inspectSettings(a,"returned-lobby");
+    } else if (round === 2) {
+      for (const p of pages) await button(p,"Play Again");
+      await until(a,'!document.querySelector(".lobby-grid").hidden');
     } else {
       await button(a,"Exit");
       await Promise.all([b,c,d].map(p=>until(p,'document.querySelectorAll(".lineup-player").length===3')));
@@ -390,9 +396,9 @@ try {
     return {frames:n,fps:+(n*1000/times.reduce((a,b)=>a+b,0)).toFixed(1),
       median:times[Math.floor(n*.5)],p95:times[Math.floor(n*.95)],slowPct:+(100*times.filter(x=>x>25).length/n).toFixed(1)};
   })()`));
-  assert.ok(samples[1].jsEventListeners <= samples[0].jsEventListeners,
+  assert.ok(samples.at(-1).jsEventListeners <= samples[0].jsEventListeners,
     "listeners do not accumulate across rounds");
-  assert.ok(samples[1].nodes < samples[0].nodes + 64, "retained round DOM");
+  assert.ok(samples.at(-1).nodes < samples[0].nodes + 64, "retained round DOM");
   console.log(
     "App WebSocket message handling (ms)",
     await a.evaluate(
@@ -400,7 +406,7 @@ try {
     ),
   );
   console.log(
-    "Four Chrome clients passed two rounds, automatic resume, spectator, chat, audio and cleanup.",
+    "Four Chrome clients passed three rounds, automatic resume, spectator, chat, audio and cleanup.",
     JSON.stringify(samples),
   );
   // Each client independently renders the same Go-generated block drop and collection.

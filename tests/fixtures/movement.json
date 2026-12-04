@@ -1,14 +1,20 @@
 [
   {"name":"straight","x":3.5,"y":3.5,"speed":3,"steps":[["right",200]],"want":[4.1,3.5]},
-  {"name":"wall","x":3.5,"y":3.5,"speed":3,"solids":[[4,3]],"steps":[["right",1000]],"want":[3.7,3.5]},
-  {"name":"boundary","x":1.5,"y":3.5,"speed":3,"steps":[["left",1000]],"want":[1.3,3.5]},
+  {"name":"wall","x":3.5,"y":3.5,"speed":3,"solids":[[4,3]],"steps":[["right",1000]],"want":[3.5,3.5]},
+  {"name":"boundary","x":1.5,"y":3.5,"speed":3,"steps":[["left",1000]],"want":[1.5,3.5]},
   {"name":"buffered turn","x":3.25,"y":3.5,"speed":3,"travel":"right","steps":[["up",100]],"want":[3.5,3.45]},
   {"name":"budgeted alignment","x":3.62,"y":3.5,"speed":3,"steps":[["up",50]],"want":[3.5,3.47]},
   {"name":"effective speed","x":3.5,"y":3.5,"speed":6,"steps":[["right",100]],"want":[4.1,3.5]},
-  {"name":"owner exit and reentry","x":3.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"0","ownerPassage":true},"steps":[["right",1000],["left",1000]],"want":[4.3,3.5]},
-  {"name":"nonowner bomb","x":5.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other","ownerPassage":true},"steps":[["left",1000]],"want":[4.3,3.5]},
+  {"name":"owner exit and reentry","x":3.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"0","ownerPassage":true},"steps":[["right",1000],["left",1000]],"want":[4.5,3.5]},
+  {"name":"nonowner bomb","x":5.5,"y":3.5,"speed":3,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other","ownerPassage":true},"steps":[["left",1000]],"want":[4.5,3.5]},
   {"name":"bomb pass reentry","x":5.5,"y":3.5,"speed":3,"bombPass":true,"bomb":{"id":"b","x":3,"y":3,"ownerId":"other"},"steps":[["left",1000]],"want":[2.5,3.5]},
   {"name":"block pass swept movement","x":3.5,"y":3.5,"speed":3,"blockPass":true,"solids":[[4,3],[5,3]],"steps":[["right",1000]],"want":[6.5,3.5]},
-  {"name":"block pass does not grant bomb pass","x":3.5,"y":3.5,"speed":3,"blockPass":true,"solids":[[4,3]],"bomb":{"id":"b","x":5,"y":3,"ownerId":"other"},"steps":[["right",1000]],"want":[4.7,3.5]},
-  {"name":"pass abilities keep walls solid","x":1.5,"y":3.5,"speed":3,"bombPass":true,"blockPass":true,"steps":[["left",1000]],"want":[1.3,3.5]}
+  {"name":"block pass does not grant bomb pass","x":3.5,"y":3.5,"speed":3,"blockPass":true,"solids":[[4,3]],"bomb":{"id":"b","x":5,"y":3,"ownerId":"other"},"steps":[["right",1000]],"want":[4.5,3.5]},
+  {"name":"pass abilities keep walls solid","x":1.5,"y":3.5,"speed":3,"bombPass":true,"blockPass":true,"steps":[["left",1000]],"want":[1.5,3.5]},
+  {"name":"side input against corridor wall while between centers","x":3.5,"y":3.5,"solids":[[2,3],[4,3],[2,4],[4,4]],"steps":[["down",100],["right",80],["down",100]],"want":[3.5,4.1],"speed":3},
+  {"name":"early westbound turn at a walled corner","x":3.78,"y":3.5,"travel":"left","solids":[[4,2],[2,2],[3,4]],"steps":[["up",160]],"want":[3.5,3.3],"speed":3},
+  {"name":"enter narrow opening from off center","x":3.5,"y":3.77,"solids":[[4,4],[4,2]],"steps":[["right",200]],"want":[3.83,3.5],"speed":3},
+  {"name":"late turn realigns before entering one-tile passage","x":3.74,"y":3.5,"speed":3,"travel":"right","solids":[[4,2],[2,2]],"steps":[["up",160]],"want":[3.5,3.26]},
+  {"name":"turn away from bomb along touching face","x":3.5,"y":3.5,"bomb":{"x":3,"y":2,"ownerId":"other"},"steps":[["up",100],["left",100]],"want":[3.2,3.5],"speed":3},
+  {"name":"boosted player stops flush with bottom wall","x":3.5,"y":10.5,"speed":5,"steps":[["down",800]],"want":[3.5,11.5]}
 ]

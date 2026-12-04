@@ -62,7 +62,7 @@ func TestFourPlayerGameOverWebSocket(t *testing.T) {
 			break
 		}
 	}
-	if snapshot.Players[0].X <= 1.5 || snapshot.Players[0].X > 3.7+1e-6 || snapshot.Players[1].X != initial.Players[1].X {
+	if snapshot.Players[0].X <= 1.5 || snapshot.Players[0].X > 3.5+1e-6 || snapshot.Players[1].X != initial.Players[1].X {
 		t.Fatal("invalid authoritative movement")
 	}
 	sendEvent(t, clients[0], "game.input", map[string]any{"sequence": 2, "direction": "right", "moving": false})

@@ -140,7 +140,7 @@ func TestUpgradeEffectsAndLimits(t *testing.T) {
 	ticks(g, 1)
 	near(t, p.X, 2.75)
 	ticks(g, 10)
-	near(t, p.X, 3.7)
+	near(t, p.X, 3.5)
 }
 
 func TestExistingItemsBurnOnceInChain(t *testing.T) {

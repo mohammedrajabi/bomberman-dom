@@ -2,7 +2,7 @@ package game
 
 import "math"
 
-const HalfSize = .3 // A 0.6 × 0.6 tile collision box, centered on the player.
+const HalfSize = .5 // A centered player fills one tile; epsilon permits touching faces.
 const epsilon = 1e-8
 
 func (a Arena) fits(x, y float64) bool {

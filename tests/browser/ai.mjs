@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
 import { openBrowser } from "./chrome.mjs";
+import { checkWalking } from "./walking.mjs";
 const [url,mode]=process.argv.slice(2);
 const browser=await openBrowser();
 async function until(page, expression, timeout=18000){
@@ -37,6 +38,7 @@ try {
  assert.equal(initial.mode,mode);assert.equal(initial.players.length,pages.length+1);
  for(const p of pages)assert.equal(await p.evaluate("started.id"),initial.id);
  await lead.command("Page.bringToFront");
+ await checkWalking(lead, mode + " first match");
  async function sample(){
    return lead.evaluate(`new Promise(resolve=>{
      const frames=[];let last,total=0;
@@ -79,6 +81,7 @@ try {
   await until(p,"window.started.id!=="+JSON.stringify(initial.id));
   assert.ok(await p.evaluate("started.players.every(p=>p.lives===3 && !p.detonator && !p.bombPush && p.stats.bombsPlaced===0) && !started.bombs.length"));
  }
+ await checkWalking(lead, mode + " second match");
  console.log(mode,"Second match has a new ID, three lives and fresh statistics");
  console.log(mode,"AI moved and bombed, refresh restored match, synchronized result and lobby return passed");
 }finally{await browser.close();}

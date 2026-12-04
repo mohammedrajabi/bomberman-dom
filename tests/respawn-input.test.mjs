@@ -17,7 +17,7 @@ test("game screen resumes held movement through prediction after immediate and d
   // Isolate DOM construction while exercising the real screen, keyboard and predictor.
   function element() {
     const builder = { node: { animate() {} } };
-    for (const name of ["class", "attr", "children", "child", "text", "bindText", "clear", "remove", "on"])
+    for (const name of ["class", "attr", "children", "child", "text", "bindText", "clear", "remove", "on", "focus"])
       builder[name] = () => builder;
     return builder;
   }

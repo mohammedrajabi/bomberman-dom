@@ -1,5 +1,5 @@
 // Pure rules mirrored by backend/internal/game/{motion,collision}.go.
-const half = .3, epsilon = 1e-8;
+export const half = .5, epsilon = 1e-8;
 const horizontal = d => d === "left" || d === "right";
 const sign = d => d === "left" || d === "up" ? -1 : 1;
 export function intersects(p, cell) {
@@ -57,7 +57,9 @@ export function movePlayer(p, budget, world) {
         continue;
       }
     }
-    if (Math.abs(offset) <= .15 + epsilon && fits(world, p, h ? axis : center, h ? center : axis) &&
+    const align = Math.abs(offset) <= .15 + epsilon || ((!turn || Math.abs(offset) <= .35 + epsilon) &&
+      Math.abs(sweep(axis, cross, sign(direction) * budget, h, solid) - axis) <= epsilon);
+    if (align && fits(world, p, h ? axis : center, h ? center : axis) &&
         Math.abs(sweep(axis, center, sign(direction) * .01, h, solid) - axis) > epsilon) {
       const amount = Math.sign(offset) * Math.min(budget, Math.abs(offset));
       const aligned = sweep(cross, axis, amount, !h, solid);
@@ -72,12 +74,24 @@ export function movePlayer(p, budget, world) {
     return;
   }
 }
+// A late turn may briefly retrace the previous axis to reach the lane center.
+// travelDirection belongs to the turn buffer. The sprite follows displacement.
+export function strideDirection(dx, dy, travelDirection) {
+  if (Math.abs(dx) > epsilon && Math.abs(dy) <= epsilon) return dx < 0 ? "left" : "right";
+  if (Math.abs(dy) > epsilon && Math.abs(dx) <= epsilon) return dy < 0 ? "up" : "down";
+  return travelDirection;
+}
 export function advanceMovement(p, milliseconds, world) {
   if (!p.inputMoving || p.respawning || p.eliminated || !p.connected || p.permanentlyDisconnected) return;
+  if (milliseconds > epsilon) p.moving = false;
   while (milliseconds > epsilon) {
     const dt = Math.min(10, milliseconds), x = p.x, y = p.y;
     movePlayer(p, p.speed * dt / 1000, world);
-    p.moving ||= Math.abs(p.x - x) + Math.abs(p.y - y) > epsilon;
+    const dx = p.x - x, dy = p.y - y;
+    if (Math.abs(dx) + Math.abs(dy) > epsilon) {
+      p.moving = true;
+      p.strideDirection = strideDirection(dx, dy, p.travelDirection);
+    }
     for (const bomb of world.bombs)
       if (bomb.ownerId === p.id && !intersects(p, bomb)) bomb.ownerPassage = false;
     milliseconds -= dt;

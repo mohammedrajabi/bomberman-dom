@@ -54,7 +54,13 @@ func (g *Game) movePlayer(p *Player, budget float64) {
 		if h {
 			x, y = axis, center
 		}
-		if math.Abs(offset) <= .15+epsilon && g.fitsPlayer(p, x, y) && math.Abs(sweep(axis, center, sign(direction)*.01, h, solid)-axis) > epsilon {
+		// An off-center approach to a one-tile opening can touch a jamb.
+		// Align along its face only when the centered forward path is open.
+		align := math.Abs(offset) <= .15+epsilon
+		if !align && (!turn || math.Abs(offset) <= .35+epsilon) {
+			align = math.Abs(sweep(axis, cross, sign(direction)*budget, h, solid)-axis) <= epsilon
+		}
+		if align && g.fitsPlayer(p, x, y) && math.Abs(sweep(axis, center, sign(direction)*.01, h, solid)-axis) > epsilon {
 			amount := math.Copysign(min(budget, math.Abs(offset)), offset)
 			aligned := sweep(cross, axis, amount, !h, solid)
 			budget -= math.Abs(aligned - cross)

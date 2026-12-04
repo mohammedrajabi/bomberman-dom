@@ -106,7 +106,7 @@ func TestBombPushObstacles(t *testing.T) {
 			}
 			g.moveInterval(p, 100*time.Millisecond)
 			if obstacle == "none" {
-				if b.X != 5 || b.Y != 3 || p.X <= 3.7 {
+				if b.X != 5 || b.Y != 3 || p.X <= 3.5 {
 					t.Fatal("push did not clear collision", p.X, b)
 				}
 				if b.OwnerID != "1" || b.Range != 3 || b.ExplodeAt != epoch.Add(time.Second).UnixMilli() || b.OwnerPassage {
@@ -115,7 +115,7 @@ func TestBombPushObstacles(t *testing.T) {
 				if e := g.TakeEvents(); len(e) != 1 || e[0].Event != "bomb.pushed" {
 					t.Fatal(e)
 				}
-			} else if b.X != 4 || p.X > 3.7+epsilon {
+			} else if b.X != 4 || p.X > 3.5+epsilon {
 				t.Fatal("invalid push", b, p.X)
 			}
 		})
@@ -124,7 +124,7 @@ func TestBombPushObstacles(t *testing.T) {
 	b.X = 13
 	p.X = 12.5
 	g.moveInterval(p, time.Second)
-	if b.X != 13 || p.X > 12.7+epsilon {
+	if b.X != 13 || p.X > 12.5+epsilon {
 		t.Fatal("pushed bomb outside arena")
 	}
 }
@@ -136,7 +136,7 @@ func TestPushIsAuthoritativeAndCanExplode(t *testing.T) {
 		t.Fatal("push without ability")
 	}
 	p.BombPush = true
-	p.X = 3.7
+	p.X = 3.5
 	b.ExplodeAt = epoch.Add(Step).UnixMilli()
 	g.players = append(g.players, &Player{Identity: Identity{ID: "2", Connected: true}, X: 4.5, Y: 2.5, Lives: 3,
 		Abilities: Abilities{BombPush: true}, InputDirection: "down", Held: true, Speed: 3})
@@ -146,9 +146,9 @@ func TestPushIsAuthoritativeAndCanExplode(t *testing.T) {
 	}
 	// A separate simultaneous attempt resolves in registration order and leaves a valid grid.
 	g, p, b = pushGame()
-	p.X = 3.7
+	p.X = 3.5
 	other := g.players[1]
-	other.X, other.Y, other.Held, other.InputDirection, other.BombPush = 4.5, 2.7, true, "down", true
+	other.X, other.Y, other.Held, other.InputDirection, other.BombPush = 4.5, 2.5, true, "down", true
 	g.Advance(epoch.Add(200 * time.Millisecond))
 	if g.Arena.Solid(b.X, b.Y) || b.X != 5 || b.Y != 3 {
 		t.Fatal("competing pushes produced invalid position", b)
@@ -167,9 +167,9 @@ func TestPassAbilitiesAndBlockPlacement(t *testing.T) {
 	near(t, p.X, 5.5)
 	g.Arena.Tiles[3*Columns+6] = Block
 	g.moveInterval(p, 200*time.Millisecond)
-	near(t, p.X, 5.7)
+	near(t, p.X, 5.5)
 	p.BlockPass = true
-	g.moveInterval(p, 150*time.Millisecond)
+	g.moveInterval(p, 250*time.Millisecond)
 	if p.X < 6.1 {
 		t.Fatal("block pass collision", p.X)
 	}
@@ -178,7 +178,7 @@ func TestPassAbilitiesAndBlockPlacement(t *testing.T) {
 	}
 	g.Arena.Tiles[3*Columns+7] = Wall
 	g.moveInterval(p, time.Second)
-	near(t, p.X, 6.7)
+	near(t, p.X, 6.5)
 }
 
 func TestPushAndPassTogether(t *testing.T) {
@@ -192,7 +192,7 @@ func TestPushAndPassTogether(t *testing.T) {
 	p.BombPass = true
 	g.Arena.Tiles[3*Columns+5] = Wall
 	g.moveInterval(p, time.Second)
-	if b.X != 4 || p.X < 4.5 || p.X > 4.7+epsilon {
+	if b.X != 4 || p.X < 4.5 || p.X > 4.5+epsilon {
 		t.Fatal("blocked push did not allow Bomb Pass", b, p.X)
 	}
 }

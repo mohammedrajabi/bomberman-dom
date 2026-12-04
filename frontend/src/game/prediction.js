@@ -1,4 +1,4 @@
-import { advanceMovement, solidFor } from "./movement.js";
+import { advanceMovement, solidFor, half, epsilon, strideDirection } from "./movement.js";
 
 const horizon = 250;
 // Replay receipt-timed input intervals, not one displacement per message. The
@@ -32,7 +32,8 @@ export function createPredictor() {
   }
   function physical(now) {
     if (!base) return undefined;
-    const p = { ...base, moving: false };
+    // A frame can coincide with its snapshot, leaving no interval to replay.
+    const p = { ...base, moving: !!(base.inputMoving && base.moving) };
     const simulated = { arena, bombs: world.bombs.map(b => ({ ...b })) };
     let cursor = baseAt;
     const end = Math.max(cursor, Math.min(now, cursor + horizon));
@@ -51,8 +52,8 @@ export function createPredictor() {
   function safeCorrection(p, x, y, simulated) {
     // Conservatively test the whole swept rectangle, including corners. A
     // cosmetic correction must never draw through a wall or a solid bomb.
-    for (let row = Math.floor(Math.min(p.y, y) - .3 + 1e-8); row <= Math.floor(Math.max(p.y, y) + .3 - 1e-8); row++)
-      for (let col = Math.floor(Math.min(p.x, x) - .3 + 1e-8); col <= Math.floor(Math.max(p.x, x) + .3 - 1e-8); col++)
+    for (let row = Math.floor(Math.min(p.y, y) - half + epsilon); row <= Math.floor(Math.max(p.y, y) + half - epsilon); row++)
+      for (let col = Math.floor(Math.min(p.x, x) - half + epsilon); col <= Math.floor(Math.max(p.x, x) + half - epsilon); col++)
         if (solidFor(simulated, p, col, row)) return false;
     return true;
   }
@@ -90,7 +91,9 @@ export function createPredictor() {
     baseAt = Math.max(now - horizon, Math.min(now, snapshot.serverTime + clockOffset));
     history = history.filter(command => command.sequence > p.processedSequence);
     if (changed) history = history.map(command => ({ ...command, at: Math.max(now, command.at) }));
-    base = { ...p };
+    const stride = base && !respawn && p.moving
+      ? strideDirection(p.x - base.x, p.y - base.y, p.travelDirection) : p.travelDirection;
+    base = { ...p, strideDirection: stride };
     if (snapshot.status === "ended") { base.inputMoving = false; history = []; }
     for (const cell of snapshot.destroyedBlocks ?? []) arena.tiles[cell.y * arena.columns + cell.x] = "empty";
     world = { arena, bombs: (snapshot.bombs ?? []).map(b => ({ ...b })) };

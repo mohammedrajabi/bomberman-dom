@@ -197,7 +197,8 @@ export function gameSettings({
     e.preventDefault();
     close();
   });
-  panel.on("close", () => finish());
+  // A queued close event can arrive after the dialog has already reopened.
+  panel.on("close", () => { if (!panel.node.open) finish(); });
   function open() {
     if (opened) return;
     opened = true;

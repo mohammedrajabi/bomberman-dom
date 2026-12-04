@@ -1,3 +1,5 @@
+import { strideDirection } from "./movement.js";
+
 // Remote poses have a delayed monotonic clock; equal-time combat stays ordered.
 export function createTimeline(delay = 80) {
   let frames, matchId, order, offset, offsets, lastArrival, lastNow, playback;
@@ -64,8 +66,10 @@ export function createTimeline(delay = 80) {
     return b.players.map(player => {
       const previous = a.players.find(p => p.id === player.id) ?? player;
       if (previous.x === player.x && previous.y === player.y) return player;
+      // Face the segment's displacement, not travelDirection, while re-centering.
       return { ...player, x: previous.x + (player.x - previous.x) * t,
-        y: previous.y + (player.y - previous.y) * t };
+        y: previous.y + (player.y - previous.y) * t,
+        strideDirection: strideDirection(player.x - previous.x, player.y - previous.y, player.travelDirection) };
     });
   }
   return { reset, push, sample, clear() { frames = offsets = undefined; }, diagnostics: () => ({ ...stats, playbackTime: playback, buffered: frames?.length ?? 0 }) };

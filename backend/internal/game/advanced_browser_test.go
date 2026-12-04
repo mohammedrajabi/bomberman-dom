@@ -91,6 +91,9 @@ func (f *advancedFixture) phase(name string) {
 		item(0, "detonator")
 	case "life":
 		item(0, "extra-life")
+	case "speed":
+		item(0, "speed")
+		g.Arena.Tiles[2*Columns+2] = Wall
 	case "drop":
 		g.players[0].X, g.players[0].Y = 1.5, 1.5
 		g.Arena.Tiles[Columns+2] = Block
@@ -239,7 +242,7 @@ func runEngineBrowser(t *testing.T, script, initial string) {
 			return
 		}
 		switch name {
-		case "ai-duel", "ai-retaliation", "push", "bomb-pass", "block-pass", "detonate", "life", "drop", "reset":
+		case "ai-duel", "ai-retaliation", "push", "bomb-pass", "block-pass", "detonate", "life", "speed", "drop", "reset":
 		default:
 			http.Error(w, "unknown phase", 400)
 			return

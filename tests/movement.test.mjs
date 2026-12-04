@@ -37,6 +37,34 @@ test("prediction starts on the next frame and preserves a 10ms tap", () => {
   near(p.sample(100).x,3.53);
   assert.equal(p.sample(100).moving,false);
 });
+test("late corner turn faces the alignment step, then the new lane", () => {
+  const initial = state(0, {x: 3.74, travelDirection: "right"});
+  initial.arena.tiles[2 * 15 + 4] = "wall";
+  const predictor = createPredictor();
+  predictor.reset(initial, "0", 0);
+  predictor.input({sequence: 1, direction: "up", moving: true}, 0);
+  const aligning = predictor.sample(30);
+  assert.ok(aligning.x < 3.74 && aligning.y === 3.5);
+  assert.equal(aligning.strideDirection, "left");
+  assert.equal(aligning.travelDirection, "right");
+  const turned = predictor.sample(120);
+  near(turned.x, 3.5);
+  assert.ok(turned.y < 3.5);
+  assert.equal(turned.strideDirection, "up");
+});
+
+test("a render on the snapshot boundary retains the confirmed stride until release", () => {
+  const predictor = createPredictor();
+  predictor.reset(state(), "0", 0);
+  predictor.accept(state(1, {x: 3.4, moving: true, inputMoving: true,
+    travelDirection: "right", inputDirection: "up"}), 50);
+  for (const frame of [49, 50]) {
+    assert.equal(predictor.sample(frame).moving, true);
+    assert.equal(predictor.sample(frame).strideDirection, "left");
+  }
+  predictor.input({sequence: 1, direction: "up", moving: false}, 50);
+  assert.equal(predictor.sample(50).moving, false);
+});
 test("accepted is not processed; reconciliation replays durations once", () => {
   const p=createPredictor();p.reset(state(),"0",0);
   p.input({sequence:1,direction:"right",moving:true},10);
@@ -63,7 +91,7 @@ test("same-tick combat changes rebase; stale snapshots, death and reset are safe
   p.input({sequence:1,direction:"right",moving:true},0);
   const blocked={...state(0),stateSequence:2,bombs:[{id:"b",x:4,y:3,ownerId:"other",ownerPassage:true}]};
   assert.equal(p.accept(blocked,20),true);
-  assert.ok(p.sample(200).x<=3.7+1e-8);
+  assert.ok(p.sample(200).x<=3.5+1e-8);
   assert.equal(p.accept(state(),30),false);
   p.accept({...state(1,{x:3.6,eliminated:true}),stateSequence:3},50);
   near(p.sample(500).x,3.6);
@@ -162,12 +190,22 @@ test("destroyed blocks open prediction collision; completed matches stop replay"
   const initial=state();initial.arena.tiles[3*15+4]="block";
   const p=createPredictor();p.reset(initial,"0",0);
   p.input({sequence:1,direction:"right",moving:true},0);
-  near(p.sample(100).x,3.7);
-  p.accept({...state(2,{x:3.7,inputDirection:"right",inputMoving:true}),mapRevision:1,destroyedBlocks:[{x:4,y:3}]},100);
-  near(p.sample(200).x,4);
+  near(p.sample(100).x,3.5);
+  p.accept({...state(2,{x:3.5,inputDirection:"right",inputMoving:true}),mapRevision:1,destroyedBlocks:[{x:4,y:3}]},100);
+  near(p.sample(200).x,3.8);
   p.accept({...state(3,{x:3.85,inputDirection:"right",inputMoving:true}),mapRevision:1,status:"ended"},150);
   near(p.sample(1000).x,3.85);
   assert.equal(p.diagnostics().pending,0);
+});
+
+test("a decaying reconciliation offset cannot draw the player across a touching wall", () => {
+  const initial = state(0, {x:3.4});
+  initial.arena.tiles[3*15+4] = "wall";
+  const predictor = createPredictor();
+  predictor.reset(initial, "0", 0);
+  predictor.accept(state(1, {x:3.3,inputDirection:"right",inputMoving:true}), 50);
+  near(predictor.sample(50).x, 3.4); // Offset starts in open space.
+  near(predictor.sample(150).x, 3.5); // Physical movement has reached the wall.
 });
 
 test("respawn discards unacknowledged motion and snaps buffered remote poses", () => {
@@ -206,7 +244,7 @@ test("prediction uses new pass abilities and waits for authoritative pushes", ()
   first.bombs=[{id:"b",x:4,y:3,ownerId:"other"}];
   const predictor=createPredictor();predictor.reset(first,"0",0);
   predictor.input({sequence:1,direction:"right",moving:true},0);
-  near(predictor.sample(100).x,3.7);
+  near(predictor.sample(100).x,3.5);
   assert.equal(first.bombs[0].x,4);
   predictor.accept({...state(1,{bombPush:true,x:3.65}),bombs:[{...first.bombs[0],x:5}]},50);
   assert.ok(predictor.sample(100).x>3.7);

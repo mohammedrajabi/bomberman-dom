@@ -73,18 +73,19 @@ func TestBombOwnerExitAndReentryCollision(t *testing.T) {
 	if !g.bombs[0].OwnerPassage || !intersects(p, g.bombs[0].Cell) {
 		t.Fatal("owner passage revoked before full exit")
 	}
-	ticks(g, 5)
+	// At 3 tiles/s, fully clearing the original tile takes a full tile of travel.
+	ticks(g, 6)
 	if g.bombs[0].OwnerPassage || intersects(p, g.bombs[0].Cell) {
 		t.Fatal("owner passage not revoked on full exit")
 	}
 	input(t, g, 2, "left", true)
 	ticks(g, 5)
-	near(t, p.X, 4.3)
+	near(t, p.X, 4.5)
 	if code, _ := g.Input("1", Input{1, "left", true}, g.lastStep); code != "" {
 		t.Fatal(code)
 	}
 	ticks(g, 15)
-	near(t, g.players[1].X, 4.3)
+	near(t, g.players[1].X, 4.5)
 	if len(g.bombs) != 1 {
 		t.Fatal("bomb unexpectedly expired")
 	}

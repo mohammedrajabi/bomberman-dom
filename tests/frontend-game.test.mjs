@@ -129,6 +129,17 @@ test("snapshots interpolate by server time and never extrapolate through walls",
   assert.equal(timeline.sample(200)[0].x, 7.5);
 });
 
+test("remote players face their displacement while re-centering before a turn", () => {
+  const timeline = createTimeline(0);
+  const pose = (tick, time, x, y) => ({ ...snapshot(tick, time, x),
+    players: [{ id: "one", x, y, moving: true, travelDirection: "right" }] });
+  timeline.reset(pose(0, 1000, 3.74, 3.5), 0);
+  timeline.push(pose(1, 1050, 3.5, 3.5), 50); // Retraces left to the lane center.
+  timeline.push(pose(2, 1100, 3.5, 3.35), 100);
+  assert.equal(timeline.sample(25)[0].strideDirection, "left");
+  assert.equal(timeline.sample(75)[0].strideDirection, "up");
+});
+
 test("Space places one bomb per deliberate press and ignores chat/repeats/cleanup", () => {
   const target=new EventTarget(),page=new EventTarget();let bombs=0;
   const controller=createKeyboardController(()=>{}, {target,page,onBomb:()=>bombs++});
