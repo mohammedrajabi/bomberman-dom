@@ -27,6 +27,7 @@ test("game screen resumes held movement through prediction after immediate and d
     createPredictor: () => (predictor = createPredictor()),
     createKeyboardController: (send, options) => createKeyboardController(send, { ...options, target, page }),
     combatRenderer: () => ({ snapshot() {}, start() {}, clear() {}, release() {} }),
+    powerupNotifications: () => ({ root: element(), clear() {} }),
     window: target, performance: { now: () => now },
     requestAnimationFrame() {}, cancelAnimationFrame() {},
   };

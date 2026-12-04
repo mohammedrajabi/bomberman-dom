@@ -6,6 +6,7 @@ import { createPredictor } from "../game/prediction.js";
 import { combatRenderer } from "../game/combat.js";
 import { createGamePreferences, keyLabel } from "../game/preferences.js";
 import { createFrameMeter } from "../game/frame-meter.js";
+import { powerupNotifications } from "../components/powerup-notifications.js";
 const abilityKinds = [["bombPush","bomb-push","Bomb Push"],["bombPass","bomb-pass","Bomb Pass"],
   ["blockPass","block-pass","Block Pass"],["detonator","detonator","Detonator"]];
 
@@ -35,10 +36,12 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   const controlHint = state("");
   const controls = element("span").bindText(controlHint);
   const sidebar = element("aside").class("game-sidebar");
+  const notifications = powerupNotifications();
   const root = element("section")
     .class("game-layout")
     .attr("hidden", true)
     .children(
+      notifications.root,
       element("div")
         .class("game-stage")
         .children(
@@ -281,6 +284,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       limits = data.upgradeLimits;
       selfId = id;
       if (matchId !== data.id) {
+        notifications.clear();
         matchId = data.id;
         rows = new Map();
         tiles.clear();
@@ -343,13 +347,18 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       applyCombat(data);
     },
     event(data) {
-      if (ready && combat.event(data)) sound(data.event);
+      if (ready && combat.event(data)) {
+        sound(data.event);
+        if (visible && data.event === "powerup.collected" && data.data.playerId === selfId)
+          notifications.add(data.data, lifeLimit);
+      }
     },
     inputRejected() {
       prediction.rejected();
       keyboard?.stop();
     },
     setActive(value, connected) {
+      if (visible && !value) notifications.clear();
       if (visible && !value) combat.clear();
       if (visible && ready && !connected && confirmed) draw(confirmed);
       visible = value;
@@ -362,6 +371,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       reconcile();
     },
     reset() {
+      notifications.clear();
       if (!matchId) return;
       visible = false;
       ready = false;
