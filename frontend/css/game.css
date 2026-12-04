@@ -50,10 +50,11 @@
 .arena-actors { position: absolute; inset: 0; pointer-events: none; }
 .game-actor { position: absolute; top: 0; left: 0; width: var(--tile); height: var(--tile); display: flex; align-items: center; justify-content: center; will-change: transform; }
 .game-actor .character { filter: drop-shadow(0 3px 0 #00000066); }
-.game-actor[data-self="true"]::after { content: ""; position: absolute; bottom: 0; width: 50%; height: 3px; background: #a1f771; }
 .game-actor[data-connected="false"] { opacity: .5; }
 .game-actor[data-permanent="true"] { opacity: .25; }
 .actor-name { position: absolute; bottom: 100%; font-size: .875rem; color: #fff; background: #101427dc; padding: 0 .2rem; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+/* The local player's tag uses the same lime accent as their HUD card. */
+.game-actor[data-self="true"] .actor-name { color: #101427; background: #a0f77186; font-weight: 700; }
 .game-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap; font-size: .875rem; color: #c2cce6; }
 .game-sidebar { min-width: 0; }
 .game-layout .chat-panel { height: calc(100svh - 155px); padding: 1rem; }
@@ -73,6 +74,8 @@
   .game-controls { gap: .4rem; }
   .game-controls .eyebrow { display: none; }
   .actor-name { display: none; }
+  /* Rival tags would crowd small tiles, but the local tag is the only self marker. */
+  .game-actor[data-self="true"] .actor-name { display: block; }
 }
 
 /* Each row is one original skin; each facing has neutral and two stride frames. */
