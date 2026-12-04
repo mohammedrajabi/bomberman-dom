@@ -12,10 +12,10 @@ export function landingScreen(onEnter) {
           element("span").text("BOMBERMAN"),
           element("span").class("title-dom").text("— DOM —"),
         ),
-      element("p").class("intro").text("2–4 players · One shared arena"),
+      element("p").class("intro").text("Solo, Co-Op or Free-for-All · One shared arena"),
       element("button")
         .attr("type", "button")
-        .text("Enter multiplayer")
+        .text("Enter arena")
         .on("click", onEnter),
     );
 }

@@ -93,6 +93,26 @@ export function multiplayerScreen({
       timer,
       waiting,
     );
+  function choice(label, options) {
+    const select = element("select").attr("aria-label", label);
+    for (const [value, name] of options)
+      select.child(element("option").attr("value", value).text(name));
+    return select;
+  }
+  const mode = choice("Game mode", [["ffa","Free-for-All"],["solo","Solo vs AI"],["coop","Co-Op vs AI"]]);
+  const difficulty = choice("AI difficulty", [["easy","Easy"],["normal","Normal"],["hard","Hard"]]);
+  function selectMode() {
+    send("lobby.mode_select", {mode:mode.node.value, difficulty:difficulty.node.value});
+  }
+  mode.on("change", selectMode);
+  difficulty.on("change", selectMode);
+  const soloStart = element("button").attr("type","button").text("Start Solo Match")
+    .on("click", () => send("lobby.start_solo", {}));
+  const aiPreview = element("div").class("player-row").children(character("relay"), element("strong").text("Relay [AI]"));
+  const difficultyField = element("label").children(element("span").text("AI difficulty"), difficulty);
+  mapPanel.child(element("div").class("mode-settings").children(
+    element("label").children(element("span").text("Game mode"), mode),
+    difficultyField, aiPreview, soloStart));
   const chat = chatPanel((text) => {
     if (send("chat.send", { text })) chat.pending(text);
   });
@@ -169,7 +189,12 @@ export function multiplayerScreen({
     if (latest.status === "countdown" && remaining > 0 && remaining <= 3 && lastSecond !== remaining)
       audio.play("countdown");
     lastSecond = remaining;
-    timerText.set(
+    const tooMany = latest.mode === "solo" && latest.playerCount > 1 ||
+      latest.mode === "coop" && latest.playerCount > 3;
+    if (tooMany) timerText.set("TOO MANY HUMANS FOR THIS MODE");
+    else if (latest.mode === "coop" && latest.connectedCount !== latest.playerCount) timerText.set("WAITING FOR RECONNECTION");
+    else if (latest.mode==="solo" && latest.status==="waiting") timerText.set("SOLO VS AI");
+    else timerText.set(
       latest.status === "countdown"
         ? remaining
           ? `STARTING IN ${remaining}`
@@ -180,8 +205,10 @@ export function multiplayerScreen({
             ? `GATHERING PLAYERS · ${remaining}s`
             : "WAITING FOR A RIVAL",
     );
+    const required = latest.mode==="solo" ? "Solo requires exactly 1 human" :
+      latest.mode==="coop" ? "Co-Op requires 2–3 humans, all connected" : "2 players needed to start";
     waitingText.set(
-      `${latest.connectedCount} connected / ${latest.playerCount} reserved · 2 players needed to start`,
+      `${latest.connectedCount} connected / ${latest.playerCount} reserved · ${required}`,
     );
   }
   function render() {
@@ -217,7 +244,7 @@ export function multiplayerScreen({
     audio.scene(scene);
     if (ended && latest.result && soundedResult !== latest.result.matchId) {
       soundedResult = latest.result.matchId;
-      if (!latest.result.draw) audio.play(latest.result.winnerId === currentId ? "victory" : "defeat");
+      if (!latest.result.draw) audio.play(latest.result.winningSide === "humans" || latest.result.winnerId === currentId ? "victory" : "defeat");
     }
     count.text(`${latest.playerCount} / 4 PLAYERS`);
     joinNotice.text(
@@ -275,6 +302,15 @@ export function multiplayerScreen({
       }
       signatures.players = rosterKey;
     }
+    const selected = latest.mode ?? "ffa";
+    const locked = !online || !self || latest.leaderId !== currentId || !!latest.match || latest.rematching;
+    mode.node.value = selected;
+    mode.attr("disabled", locked);
+    difficulty.node.value = latest.difficulty ?? "normal";
+    difficulty.attr("disabled", locked);
+    difficultyField.attr("hidden", selected==="ffa");
+    aiPreview.attr("hidden", selected==="ffa");
+    soloStart.attr("hidden", selected!=="solo").attr("disabled", locked || latest.playerCount!==1 || latest.status==="countdown");
     mapName.text(`${latest.mapId[0].toUpperCase()}${latest.mapId.slice(1)}`);
     preview
       .attr("data-theme", latest.mapId)

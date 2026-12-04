@@ -10,7 +10,7 @@ export const skins = [
 ];
 
 export function character(skinId) {
-  const skin = skins.find((item) => item.id === skinId) ?? skins[0];
+  const skin = skinId === "relay" ? {id:"relay",name:"Relay AI"} : skins.find((item) => item.id === skinId) ?? skins[0];
   return element("img")
     .class("character")
     .attr("src", `/assets/sprites/${skin.id}.svg`)

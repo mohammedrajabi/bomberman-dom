@@ -58,6 +58,8 @@ type Match struct {
 }
 
 type State struct {
+	Mode              string       `json:"mode"`
+	Difficulty        string       `json:"difficulty"`
 	Players           []Player     `json:"players"`
 	PlayerCount       int          `json:"playerCount"`
 	ConnectedCount    int          `json:"connectedCount"`
@@ -76,23 +78,24 @@ type State struct {
 
 // This Manager struct is responsible for managing the multiplayer lobby state in your Bomberman game.
 type Manager struct {
-	mu              sync.Mutex
-	players         []*member     // Registration order also determines leadership.
-	watchers        map[Peer]bool // Tracks peers subscribed to lobby updates.
-	history         []ChatMessage
-	mapID           string
-	waiting         time.Time
-	countdown       time.Time
-	match           *Match
-	game            *game.Game // All access is serialized by mu, including simulation ticks.
-	returned        map[string]bool
-	resultAnnounced bool
-	rematchDeadline time.Time
-	rematching      bool
+	mode, difficulty string
+	mu               sync.Mutex
+	players          []*member     // Registration order also determines leadership.
+	watchers         map[Peer]bool // Tracks peers subscribed to lobby updates.
+	history          []ChatMessage
+	mapID            string
+	waiting          time.Time
+	countdown        time.Time
+	match            *Match
+	game             *game.Game // All access is serialized by mu, including simulation ticks.
+	returned         map[string]bool
+	resultAnnounced  bool
+	rematchDeadline  time.Time
+	rematching       bool
 }
 
 func New() *Manager {
-	return &Manager{watchers: make(map[Peer]bool), mapID: "classic", history: []ChatMessage{}, returned: make(map[string]bool)}
+	return &Manager{mode: "ffa", difficulty: "normal", watchers: make(map[Peer]bool), mapID: "classic", history: []ChatMessage{}, returned: make(map[string]bool)}
 }
 
 // Helper function that sends an error response back to the client.
@@ -165,11 +168,13 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 	}
 
 	var payload struct {
-		Nickname string `json:"nickname"`
-		SkinID   string `json:"skinId"`
-		Token    string `json:"token"`
-		MapID    string `json:"mapId"`
-		Text     string `json:"text"`
+		Mode       string
+		Difficulty string
+		Nickname   string `json:"nickname"`
+		SkinID     string `json:"skinId"`
+		Token      string `json:"token"`
+		MapID      string `json:"mapId"`
+		Text       string `json:"text"`
 	}
 
 	if err := json.Unmarshal(raw, &payload); err != nil {
@@ -182,6 +187,10 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 	// This is the main event-handling logic inside Handle().
 	// It determines what action to perform based on the message type received from the frontend.
 	switch event {
+	case "lobby.mode_select", "lobby.start_solo":
+		if !m.configure(peer, p, event, payload.Mode, payload.Difficulty, now) {
+			return
+		}
 	case "lobby.watch":
 		m.watchers[peer] = true
 		peer.Send("lobby.state", m.snapshot(now))
@@ -339,6 +348,7 @@ func (m *Manager) remove(target *member) {
 		m.waiting, m.countdown, m.match = time.Time{}, time.Time{}, nil
 		m.game = nil
 		m.returned, m.resultAnnounced = make(map[string]bool), false
+		m.mode, m.difficulty = "ffa", "normal"
 		m.mapID, m.history = "classic", []ChatMessage{}
 		m.rematchDeadline, m.rematching = time.Time{}, false
 	}
@@ -382,6 +392,13 @@ func (m *Manager) advance(now time.Time) bool {
 		}
 	}
 	if m.game != nil && m.game.Result() != nil {
+		if m.mode != "ffa" {
+			if m.allReturned() {
+				m.returnAIToLobby(now)
+				return true
+			}
+			return changed
+		}
 		if m.rematchDeadline.IsZero() {
 			m.rematchDeadline = time.UnixMilli(m.game.Result().EndedAt).Add(RematchPeriod)
 			changed = true
@@ -404,11 +421,20 @@ func (m *Manager) advance(now time.Time) bool {
 			connected++
 		}
 	}
-	if !m.countdown.IsZero() && connected < 2 {
+	valid := connected >= 2
+	full := connected == 4
+	if m.mode == "solo" {
+		valid = connected == 1 && len(m.players) == 1
+	}
+	if m.mode == "coop" {
+		valid = connected == len(m.players) && connected >= 2 && connected <= 3
+		full = connected == 3
+	}
+	if !m.countdown.IsZero() && !valid {
 		m.countdown = time.Time{}
 		changed = true
 	}
-	if m.countdown.IsZero() && connected >= 2 && (connected == 4 || !now.Before(m.waiting)) {
+	if m.countdown.IsZero() && m.mode != "solo" && valid && (full || !now.Before(m.waiting)) {
 		m.countdown = now.Add(CountdownPeriod)
 		changed = true
 	}
@@ -419,7 +445,12 @@ func (m *Manager) advance(now time.Time) bool {
 			players = append(players, p.Player)
 		}
 		m.match = &Match{ID: session.ID(), MapID: m.mapID, Players: players, StartedAt: now.UnixMilli()}
-		m.game = game.New(m.match.ID, m.mapID, players, now, rand.Int64())
+		if m.mode == "ffa" {
+			m.game = game.New(m.match.ID, m.mapID, players, now, rand.Int64())
+		} else {
+			m.game = game.NewAIMatch(m.match.ID, m.mapID, players, now, rand.Int64(), m.mode, m.difficulty)
+			m.match.Players = append(players, m.game.Started().Players[len(players)].Identity)
+		}
 		m.resultAnnounced = false
 		m.rematching = false
 		m.countdown = time.Time{}
@@ -479,7 +510,7 @@ func millis(t time.Time) int64 {
 // snapshot collects the current lobby state, including players,
 // leadership, map selection, countdown deadlines, and match status.
 func (m *Manager) snapshot(now time.Time) State {
-	state := State{Players: []Player{}, PlayerCount: len(m.players), MapID: m.mapID, Status: "waiting", WaitingDeadline: millis(m.waiting), CountdownDeadline: millis(m.countdown), RematchDeadline: millis(m.rematchDeadline), ServerTime: now.UnixMilli(), Match: m.match}
+	state := State{Mode: m.mode, Difficulty: m.difficulty, Players: []Player{}, PlayerCount: len(m.players), MapID: m.mapID, Status: "waiting", WaitingDeadline: millis(m.waiting), CountdownDeadline: millis(m.countdown), RematchDeadline: millis(m.rematchDeadline), ServerTime: now.UnixMilli(), Match: m.match}
 	state.ReturnedPlayerIDs = []string{}
 	state.Rematching = m.rematching
 	for _, p := range m.players {
@@ -565,6 +596,10 @@ func (m *Manager) handleCombat(peer Peer, event string, raw json.RawMessage, now
 		failure(peer, "server.error", "invalid_payload", "Returning requires the completed matchId.")
 		return
 	}
+	if m.mode != "ffa" && event == "game.rematch_vote" {
+		failure(peer, "server.error", "invalid_mode", "Return to the lobby to play again.")
+		return
+	}
 	if event == "game.rematch_vote" && payload.PlayAgain == nil {
 		failure(peer, "server.error", "invalid_payload", "Voting requires a boolean playAgain.")
 		return
@@ -609,7 +644,9 @@ func (m *Manager) publishGame(now time.Time, snapshot bool) {
 	}
 	if announce {
 		m.resultAnnounced = true
-		m.rematchDeadline = time.UnixMilli(result.EndedAt).Add(RematchPeriod)
+		if m.mode == "ffa" {
+			m.rematchDeadline = time.UnixMilli(result.EndedAt).Add(RematchPeriod)
+		}
 		for _, p := range m.players {
 			if p.peer != nil {
 				p.peer.Send("game.ended", result)

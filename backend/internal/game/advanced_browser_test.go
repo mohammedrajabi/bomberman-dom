@@ -38,10 +38,12 @@ func (f *advancedFixture) send(c *websocket.Conn, kind string, payload any) {
 func (f *advancedFixture) state(c *websocket.Conn) {
 	players := []Identity{}
 	for _, p := range f.game.players {
-		players = append(players, p.Identity)
+		if !p.AI {
+			players = append(players, p.Identity)
+		}
 	}
 	f.send(c, "lobby.state", map[string]any{
-		"players": players, "playerCount": 4, "connectedCount": 4, "leaderId": "0", "mapId": "classic",
+		"players": players, "mode": f.game.mode, "playerCount": len(players), "connectedCount": len(players), "leaderId": "0", "mapId": "classic",
 		"status": "started", "serverTime": time.Now().UnixMilli(), "match": map[string]string{"id": f.game.ID},
 	})
 	f.send(c, "game.started", f.game.Started())
@@ -92,6 +94,32 @@ func (f *advancedFixture) phase(name string) {
 	case "drop":
 		g.players[0].X, g.players[0].Y = 1.5, 1.5
 		g.Arena.Tiles[Columns+2] = Block
+	}
+	if name == "ai-duel" || name == "ai-retaliation" {
+		g = aiFixture(2, "hard")
+		g.ID = fmt.Sprintf("fixture-%d", f.revision)
+		g.started = now
+		g.lastStep = now
+		p, q, bot := g.players[0], g.players[1], g.brain.player
+		p.SkinID, q.SkinID = "red", "blue"
+		p.X, p.Y = 3.5, 3.5
+		q.X, q.Y = 4.5, 3.5
+		bot.X, bot.Y = 5.5, 3.5
+		if name == "ai-duel" {
+			// Trapped at the end of the corridor. The adjacent teammate must survive.
+			for x := 3; x <= 6; x++ {
+				g.Arena.Tiles[2*Columns+x] = Wall
+				g.Arena.Tiles[4*Columns+x] = Wall
+			}
+			g.Arena.Tiles[3*Columns+6] = Wall
+			bot.Lives = 1
+			// A block beyond the human makes it impossible to escape the blast through the owner.
+			g.Arena.Tiles[3*Columns+2] = Wall
+		} else {
+			p.Lives, q.Lives = 1, 1
+			g.items = []Powerup{{ID: "remote", Type: "detonator", Cell: tileOf(bot)}}
+			g.brain.nextThink = now.Add(3 * Step)
+		}
 	}
 	f.game = g
 	for c := range f.peers {
@@ -190,8 +218,18 @@ func TestAdvancedMultiplayerBrowser(t *testing.T) {
 	if os.Getenv("ARENA_ADVANCED_BROWSER_TEST") != "1" {
 		t.Skip("set ARENA_ADVANCED_BROWSER_TEST=1 for advanced Chrome verification")
 	}
+	runEngineBrowser(t, "advanced", "reset")
+}
+
+func TestAICombatBrowser(t *testing.T) {
+	if os.Getenv("ARENA_AI_BROWSER_TEST") != "1" {
+		t.Skip("set ARENA_AI_BROWSER_TEST=1")
+	}
+	runEngineBrowser(t, "ai-combat", "ai-duel")
+}
+func runEngineBrowser(t *testing.T, script, initial string) {
 	f := &advancedFixture{peers: make(map[*websocket.Conn]string)}
-	f.phase("reset")
+	f.phase(initial)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", f.socket)
 	mux.HandleFunc("/qa/phase", func(w http.ResponseWriter, r *http.Request) {
@@ -201,7 +239,7 @@ func TestAdvancedMultiplayerBrowser(t *testing.T) {
 			return
 		}
 		switch name {
-		case "push", "bomb-pass", "block-pass", "detonate", "life", "drop", "reset":
+		case "ai-duel", "ai-retaliation", "push", "bomb-pass", "block-pass", "detonate", "life", "drop", "reset":
 		default:
 			http.Error(w, "unknown phase", 400)
 			return
@@ -231,6 +269,9 @@ func TestAdvancedMultiplayerBrowser(t *testing.T) {
 						f.send(c, "game.event", event)
 					}
 					f.send(c, "game.snapshot", snapshot)
+					if snapshot.Result != nil && len(events) > 0 {
+						f.send(c, "game.ended", snapshot.Result)
+					}
 				}
 				f.mu.Unlock()
 			case <-stop:
@@ -248,7 +289,7 @@ func TestAdvancedMultiplayerBrowser(t *testing.T) {
 		server.Close()
 		f.workers.Wait()
 	}()
-	cmd := exec.Command("node", "../../../tests/browser/advanced.mjs", server.URL)
+	cmd := exec.Command("node", "../../../tests/browser/"+script+".mjs", server.URL)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)

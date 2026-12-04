@@ -12,6 +12,7 @@ export function resultsScreen(send, onExit) {
   const standings = element("tbody");
   const note = element("p").class("rematch-votes").attr("role", "status");
   let matchId;
+  let cooperative = false;
   let voted = false;
   let deadline = 0;
   let online = false;
@@ -25,7 +26,7 @@ export function resultsScreen(send, onExit) {
     .attr("type", "button")
     .text("Play Again")
     .on("click", () =>
-      send("game.rematch_vote", { matchId, playAgain: !voted }),
+      cooperative ? send("game.return_to_lobby", {matchId}) : send("game.rematch_vote", { matchId, playAgain: !voted }),
     );
   const exit = element("button")
     .attr("type", "button")
@@ -53,6 +54,7 @@ export function resultsScreen(send, onExit) {
       ),
       standings,
     );
+  const voteHelp = element("p").class("muted").text("Select Play Again to vote. Select it again to cancel. At least two players are needed.");
   const root = element("section")
     .class("results-layout")
     .attr("hidden", true)
@@ -67,11 +69,7 @@ export function resultsScreen(send, onExit) {
           note,
           timer,
           element("div").class("result-actions").children(button, exit),
-          element("p")
-            .class("muted")
-            .text(
-              "Select Play Again to vote. Select it again to cancel. At least two players are needed.",
-            ),
+          voteHelp,
           element("div").class("standings-scroll").child(table),
         ),
       sidebar,
@@ -81,6 +79,7 @@ export function resultsScreen(send, onExit) {
     root,
     sidebar,
     refreshTime(now) {
+      if (cooperative) return;
       const remaining = deadline
         ? Math.max(0, Math.ceil((deadline - now) / 1000))
         : 0;
@@ -103,9 +102,11 @@ export function resultsScreen(send, onExit) {
       if (!result) return;
       if (matchId !== result.matchId) {
         matchId = result.matchId;
+        cooperative = result.mode==="solo" || result.mode==="coop";
+        for (const component of [timer, lineup, voteHelp]) component.attr("hidden", cooperative);
         const label = result.draw
           ? "draw"
-          : result.winnerId === selfId
+          : (result.winningSide === "humans" || result.winnerId === selfId)
             ? "victory"
             : "defeat";
         root.attr("data-outcome", label);
@@ -117,7 +118,10 @@ export function resultsScreen(send, onExit) {
         const champion = result.standings.find(
           (player) => player.id === result.winnerId,
         );
-        if (champion) {
+        if (cooperative) {
+          const side = result.draw ? "Draw" : result.winningSide==="humans" ? "Human team wins" : "AI wins";
+          winner.child(element("p").text(`${result.mode==="solo" ? "Solo" : "Co-Op"} · ${result.difficulty} · ${side}`));
+        } else if (champion) {
           winner.children(element("p").text(`${champion.nickname} wins!`));
         } else {
           winner.child(element("p").text("No active players remain."));
@@ -139,6 +143,12 @@ export function resultsScreen(send, onExit) {
               ),
           );
         }
+      }
+      if (cooperative) {
+        const ready = returned.includes(selfId);
+        button.text(ready ? "Ready for lobby" : "Return to Lobby").attr("disabled", !connected || ready);
+        note.text(`${returned.length} / ${total} humans ready to return`);
+        return;
       }
       const present = new Set(players.map((player) => player.id));
       for (const [id, entry] of lineupPlayers) {

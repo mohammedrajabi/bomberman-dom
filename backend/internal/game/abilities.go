@@ -37,13 +37,8 @@ func (g *Game) pushBomb(p *Player, x, y float64, direction string) bool {
 			continue
 		}
 		dest := Cell{bomb.X + delta.X, bomb.Y + delta.Y}
-		if g.Arena.Solid(dest.X, dest.Y) || g.bombAt(dest) != nil {
+		if !g.canPushInto(dest) {
 			return false
-		}
-		for _, other := range g.players {
-			if !other.Eliminated && !other.PermanentlyDisconnected && !other.Respawning && intersects(other, dest) {
-				return false
-			}
 		}
 		bomb.Cell, bomb.OwnerPassage = dest, false
 		g.refreshBlastReach()
@@ -52,6 +47,18 @@ func (g *Game) pushBomb(p *Player, x, y float64, direction string) bool {
 		return true
 	}
 	return false
+}
+
+func (g *Game) canPushInto(dest Cell) bool {
+	if g.Arena.Solid(dest.X, dest.Y) || g.bombAt(dest) != nil {
+		return false
+	}
+	for _, p := range g.players {
+		if !p.Eliminated && !p.PermanentlyDisconnected && !p.Respawning && intersects(p, dest) {
+			return false
+		}
+	}
+	return true
 }
 
 func (g *Game) Detonate(id string, now time.Time) (string, string) {

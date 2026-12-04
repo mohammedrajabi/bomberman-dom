@@ -155,3 +155,4 @@
   .powerup-notification-card, .powerup-notification-card[data-leaving="true"] { animation:none; }
   .powerup-notification-card[data-leaving="true"] { opacity:0; }
 }
+.game-actor .actor-sprite[data-skin="relay"] {background:center / contain no-repeat url("../assets/sprites/relay.svg");}

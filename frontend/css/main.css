@@ -306,3 +306,6 @@ input[aria-invalid=true] { border-color:#ffb690; }
 
 .masthead-actions { flex-wrap:wrap; justify-content:flex-end; max-width:100%; }
 .masthead-actions .game-fps { letter-spacing:normal; }
+.mode-settings {display:grid;gap:.65rem;margin-top:1rem;}
+.mode-settings label {display:grid;gap:.3rem;color:#c2cce6;font-size:.875rem;}
+.mode-settings select {font:inherit;color:#eff5ff;background:#171d34;border:1px solid #72809e;padding:.45rem;}

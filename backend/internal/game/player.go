@@ -10,6 +10,8 @@ type Identity struct {
 }
 
 type Player struct {
+	Team       string `json:"team,omitempty"`
+	AI         bool   `json:"ai,omitempty"`
 	home       Point
 	Respawning bool `json:"respawning,omitempty"`
 	Identity

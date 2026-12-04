@@ -1,5 +1,7 @@
 # Bomberman-DOM
 
+**Solo and Co-Op vs AI** are available from the shared lobby. Choose **Enter arena**, register, and use the leader's **Game mode** and **AI difficulty** selectors. In Solo, click **Start Solo Match** with one registered player. In Co-Op, two or three connected humans face Relay together. Teammates are protected from each other's blasts, and a surviving teammate can secure victory for the whole team. Free-for-All is the default. See the [Solo and Co-Op guide](docs/m6-solo-coop-ai.md) for rules, protocol, measurements and verification.
+
 **M6.1 adds Bomb Push, Bomb Pass, Block Pass, Detonator, and Extra Life.** See the [advanced power-up rules, protocol, tests, and measurements](docs/m6-advanced-powerups.md). The existing [M5 animation, audio, recovery, and performance work](docs/m5-polish-optimization.md) is preserved.
 
 Destroying a block has a 30% chance to reveal one of eight weighted power-ups. Bomb Up, Flame Up and Speed Up keep their existing effects. The five advanced items grant bomb pushing, passage through bombs or blocks, manual detonation, or one extra life (maximum five). Abilities survive damage and reconnection and reset between matches. Each player's HUD shows lives, bomb capacity, flame range, speed and unlocked abilities. Go owns drops, pickups and stat changes. Read [M4 rules and protocol](docs/m4-powerups.md), [M3 combat](docs/m3-combat.md), [movement](docs/m2-gameplay.md) and [the lobby guide](docs/m1-lobby.md).
@@ -17,7 +19,7 @@ go mod download
 go run ./backend/cmd/server
 ```
 
-Open [http://localhost:8080](http://localhost:8080). Select **Enter multiplayer**. The connection bar shows **Connected** and the ping round trip. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping. A lost session reconnects automatically for up to 30 seconds. **Reconnect** can retry immediately. **Settings** in the shared header opens controls, audio, and display preferences on every screen. FPS is enabled for new users and appears in the shared header on every screen. Saved choices are restored on refresh. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
+Open [http://localhost:8080](http://localhost:8080). Select **Enter arena**. The connection bar shows **Connected** and the ping round trip. Choose a nickname and available skin, then select **Join lobby**. **Test connection** sends another ping. A lost session reconnects automatically for up to 30 seconds. **Reconnect** can retry immediately. **Settings** in the shared header opens controls, audio, and display preferences on every screen. FPS is enabled for new users and appears in the shared header on every screen. Saved choices are restored on refresh. Frontend edits take effect on reload; restart Go after backend edits. Press Ctrl+C to shut down.
 
 Configuration:
 

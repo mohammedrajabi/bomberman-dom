@@ -10,6 +10,8 @@ import (
 const Step = 50 * time.Millisecond
 
 type Snapshot struct {
+	Mode            string    `json:"mode"`
+	Difficulty      string    `json:"difficulty,omitempty"`
 	Powerups        []Powerup `json:"powerups"`
 	MatchID         string    `json:"matchId"`
 	Tick            uint64    `json:"tick"`
@@ -37,6 +39,8 @@ type Started struct {
 }
 
 type Game struct {
+	mode          string
+	brain         *botBrain
 	items         []Powerup
 	dropRNG       *rand.Rand
 	ID            string
@@ -72,7 +76,7 @@ func NewWithConfig(id, theme string, roster []Identity, now time.Time, seed int6
 	if config.Fuse < Step || config.FlameDuration < Step || config.Invincibility < Step || config.DetonatorLifetime < Step || config.Capacity < 1 || config.Range < 1 || config.Lives < 1 {
 		panic("invalid combat configuration")
 	}
-	g := &Game{ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}
+	g := &Game{mode: "ffa", ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}
 	g.dropRNG = newDropRNG(seed)
 	for i, identity := range roster {
 		p := spawn(identity, i, now)
@@ -93,6 +97,9 @@ func (g *Game) Advance(now time.Time) bool {
 	}
 	changed := false
 	for !now.Before(g.lastStep.Add(Step)) {
+		if g.brain != nil {
+			g.driveBot(g.lastStep)
+		}
 		g.step(g.lastStep, g.lastStep.Add(Step))
 		g.lastStep = g.lastStep.Add(Step)
 		g.tick++
@@ -115,7 +122,10 @@ func (g *Game) Advance(now time.Time) bool {
 }
 
 func (g *Game) Snapshot() Snapshot {
-	result := Snapshot{MatchID: g.ID, Tick: g.tick, ServerTime: g.lastStep.UnixMilli(), Players: make([]Player, 0, len(g.players)), Bombs: []Bomb{}, Flames: append([]Flame{}, g.flames...), DestroyedBlocks: append([]Cell{}, g.destroyed...), MapRevision: g.mapRevision, ActivePlayers: g.activeCount(), Status: "playing", Result: g.result, StateSequence: g.stateSequence, EventSequence: g.eventSequence}
+	result := Snapshot{Mode: g.mode, MatchID: g.ID, Tick: g.tick, ServerTime: g.lastStep.UnixMilli(), Players: make([]Player, 0, len(g.players)), Bombs: []Bomb{}, Flames: append([]Flame{}, g.flames...), DestroyedBlocks: append([]Cell{}, g.destroyed...), MapRevision: g.mapRevision, ActivePlayers: g.activeCount(), Status: "playing", Result: g.result, StateSequence: g.stateSequence, EventSequence: g.eventSequence}
+	if g.brain != nil {
+		result.Difficulty = g.brain.difficulty
+	}
 	if g.result != nil {
 		result.Status = "ended"
 	}

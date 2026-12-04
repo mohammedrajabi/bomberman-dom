@@ -23,6 +23,9 @@ func (g *Game) damagePlayers(now time.Time) {
 		var source *Flame
 		for i := range g.flames {
 			flame := &g.flames[i]
+			if g.mode == "coop" && !p.AI && flame.OwnerID != p.ID && flame.OwnerID != g.brain.player.ID {
+				continue
+			}
 			for _, cell := range flame.Tiles {
 				if intersects(p, cell) {
 					source = flame
