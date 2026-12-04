@@ -183,20 +183,20 @@ func TestWaitingAndCountdown(t *testing.T) {
 		m := New()
 		join(m, 0, epoch)
 		join(m, 1, epoch.Add(time.Second))
-		m.Tick(epoch.Add(19 * time.Second))
+		m.Tick(epoch.Add(20 * time.Second))
 		if stateOf(m, epoch).Status != "waiting" {
 			t.Fatal("countdown started early")
 		}
-		m.Tick(epoch.Add(20 * time.Second))
+		m.Tick(epoch.Add(21 * time.Second))
 		state := stateOf(m, epoch)
-		if state.Status != "countdown" || state.CountdownDeadline != epoch.Add(30*time.Second).UnixMilli() {
+		if state.Status != "countdown" || state.CountdownDeadline != epoch.Add(31*time.Second).UnixMilli() {
 			t.Fatalf("bad deadline %+v", state)
 		}
-		m.Tick(epoch.Add(29 * time.Second))
+		m.Tick(epoch.Add(30 * time.Second))
 		if stateOf(m, epoch).Status != "countdown" {
 			t.Fatal("match started early")
 		}
-		m.Tick(epoch.Add(30 * time.Second))
+		m.Tick(epoch.Add(31 * time.Second))
 		if stateOf(m, epoch).Status != "started" {
 			t.Fatal("match did not start")
 		}
@@ -210,16 +210,29 @@ func TestWaitingAndCountdown(t *testing.T) {
 			t.Fatalf("fourth player did not trigger countdown %+v", state)
 		}
 	})
-	t.Run("one waits for second after deadline", func(t *testing.T) {
+	t.Run("waiting period starts only when a second player joins", func(t *testing.T) {
 		m := New()
 		join(m, 0, epoch)
 		m.Tick(epoch.Add(40 * time.Second))
-		if stateOf(m, epoch).Status != "waiting" {
-			t.Fatal("single player started")
+		if state := stateOf(m, epoch); state.Status != "waiting" || state.WaitingDeadline != 0 {
+			t.Fatalf("single player started a timer %+v", state)
 		}
-		join(m, 1, epoch.Add(45*time.Second))
-		if stateOf(m, epoch).CountdownDeadline != epoch.Add(55*time.Second).UnixMilli() {
-			t.Fatal("late second player did not start countdown")
+		b := join(m, 1, epoch.Add(45*time.Second))
+		if state := stateOf(m, epoch); state.WaitingDeadline != epoch.Add(65*time.Second).UnixMilli() || state.CountdownDeadline != 0 {
+			t.Fatalf("second player did not start a full waiting period %+v", state)
+		}
+		command(m, b, "session.leave", map[string]any{}, epoch.Add(50*time.Second))
+		if stateOf(m, epoch).WaitingDeadline != 0 {
+			t.Fatal("waiting period kept running for a lone player")
+		}
+		join(m, 2, epoch.Add(60*time.Second))
+		m.Tick(epoch.Add(79 * time.Second))
+		if stateOf(m, epoch).Status != "waiting" {
+			t.Fatal("waiting period did not restart in full")
+		}
+		m.Tick(epoch.Add(80 * time.Second))
+		if stateOf(m, epoch).CountdownDeadline != epoch.Add(90*time.Second).UnixMilli() {
+			t.Fatal("countdown did not follow the restarted waiting period")
 		}
 	})
 	t.Run("disconnect cancels and reconnect restarts full countdown", func(t *testing.T) {
@@ -311,6 +324,7 @@ func TestFrozenRosterAndEmptyReset(t *testing.T) {
 		t.Fatalf("empty lobby not reset %+v", state)
 	}
 	join(m, 0, epoch.Add(50*time.Second))
+	join(m, 1, epoch.Add(50*time.Second))
 	if stateOf(m, epoch).WaitingDeadline != epoch.Add(70*time.Second).UnixMilli() {
 		t.Fatal("new waiting period missing")
 	}
@@ -379,7 +393,7 @@ func TestDisconnectedSlotsKeepCapacityUntilExpiry(t *testing.T) {
 	m.Tick(epoch.Add(31 * time.Second))
 	command(m, newcomer, "session.join", map[string]string{"nickname": "Newcomer", "skinId": "red"}, epoch.Add(31*time.Second))
 	newcomer.last(t, "session.accepted")
-	if state := stateOf(m, epoch); state.PlayerCount != 1 || state.WaitingDeadline != epoch.Add(51*time.Second).UnixMilli() {
+	if state := stateOf(m, epoch); state.PlayerCount != 1 || state.WaitingDeadline != 0 {
 		t.Fatalf("expiry did not reset lobby %+v", state)
 	}
 }

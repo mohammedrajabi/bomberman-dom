@@ -41,6 +41,15 @@ export function chatPanel(onSend) {
   let ids = new Set();
   let rows = [];
   let pendingText;
+  // Names take the sender's (lobby-unique) skin color; the leader gets a crown.
+  // A sender who has left keeps the last color they were shown with.
+  let roster = new Map();
+  let leaderId;
+  function paint({ playerId, name, crown }) {
+    const player = roster.get(playerId);
+    if (player) name.attr("data-skin", player.skinId);
+    crown.attr("hidden", playerId !== leaderId);
+  }
   // Scroll geometry has no Mini-Framework API; all content still uses builders.
   function append(message, forceScroll = false, history = false) {
     if (ids.has(message.id)) return;
@@ -48,13 +57,24 @@ export function chatPanel(onSend) {
       log.node.scrollHeight - log.node.scrollTop - log.node.clientHeight < 60);
     if (ids.size === 0) empty.remove();
     ids.add(message.id);
+    const crown = element("span")
+      .class("chat-leader")
+      .attr("title", "Lobby leader")
+      .attr("aria-label", "Lobby leader")
+      .text("♛");
+    const name = element("strong").children(
+      crown,
+      element("span").text(message.nickname),
+    );
+    const entry = { id: message.id, playerId: message.playerId, name, crown };
+    paint(entry);
     const row = element("article")
       .class("chat-message")
       .children(
         element("div")
           .class("chat-meta")
           .children(
-            element("strong").text(message.nickname),
+            name,
             element("time")
               .attr("datetime", new Date(message.timestamp).toISOString())
               .text(
@@ -67,7 +87,7 @@ export function chatPanel(onSend) {
         element("p").text(message.text),
       );
     log.child(row);
-    rows.push({ id: message.id, row });
+    rows.push({ ...entry, row });
     if (rows.length > 50) {
       const old = rows.shift();
       ids.delete(old.id);
@@ -91,6 +111,11 @@ export function chatPanel(onSend) {
       });
     },
     append,
+    players(players, leader) {
+      roster = new Map(players.map((player) => [player.id, player]));
+      leaderId = leader;
+      rows.forEach(paint);
+    },
     acknowledge() {
       if (input.node.value.trim() === pendingText) input.value("");
       pendingText = undefined;

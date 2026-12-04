@@ -215,11 +215,6 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 		}
 		p = &member{Player: Player{ID: session.ID(), Nickname: nickname, SkinID: payload.SkinID, Connected: true}, token: session.Token(), peer: peer}
 
-		// Set the waiting deadline when the first player joins the lobby.
-		if len(m.players) == 0 {
-			m.waiting = now.Add(WaitPeriod)
-		}
-
 		m.players = append(m.players, p)
 		m.watchers[peer] = true
 		m.accept(peer, p)
@@ -429,6 +424,17 @@ func (m *Manager) advance(now time.Time) bool {
 	if m.mode == "coop" {
 		valid = connected == len(m.players) && connected >= 2 && connected <= 3
 		full = connected == 3
+	}
+	// The waiting period only runs once at least two players (reserved slots
+	// included) are in the lobby, so a lone player does not use it up.
+	if len(m.players) < 2 || m.mode == "solo" {
+		if !m.waiting.IsZero() {
+			m.waiting = time.Time{}
+			changed = true
+		}
+	} else if m.waiting.IsZero() {
+		m.waiting = now.Add(WaitPeriod)
+		changed = true
 	}
 	if !m.countdown.IsZero() && !valid {
 		m.countdown = time.Time{}

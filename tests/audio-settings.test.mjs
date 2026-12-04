@@ -1,27 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { created } from "./fake-dom.mjs";
 import { gameSettings } from "../frontend/src/components/game-settings.js";
 import { createGamePreferences } from "../frontend/src/game/preferences.js";
-
-// Just enough DOM for the settings panel to be built and its inputs driven.
-const created = [];
-function fakeNode(tag) {
-  const attributes = new Map();
-  const node = {
-    localName: tag, children: [], textContent: "", value: "", checked: false, open: false,
-    onclick: null, onchange: null, oninput: null, onkeydown: null, oncancel: null, onclose: null,
-    classList: { add() {}, remove() {}, toggle() {} },
-    get type() { return attributes.get("type") ?? ""; },
-    get disabled() { return attributes.has("disabled"); },
-    setAttribute: (name, value) => attributes.set(name, value),
-    removeAttribute: (name) => attributes.delete(name),
-    appendChild(child) { node.children.push(child); child.parentNode = node; },
-    focus() {}, showModal() { node.open = true; }, close() { node.open = false; },
-  };
-  created.push(node);
-  return node;
-}
-globalThis.document = { createElement: fakeNode };
 
 function build(saved) {
   created.length = 0;

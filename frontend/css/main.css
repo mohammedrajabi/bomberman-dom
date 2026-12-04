@@ -253,6 +253,14 @@ summary { cursor: pointer; color: var(--accent); font-size: .875rem; padding: .5
 .chat-meta { display: flex; gap: .75rem; justify-content: space-between; font-size: .875rem; }
 .chat-meta strong { color: var(--cyan); }
 .chat-meta time { color: var(--muted); white-space: nowrap; }
+/* Chat names follow the sender's skin, which is unique within the lobby. */
+.chat-meta strong[data-skin="red"] { color: #ff7a7a; }
+.chat-meta strong[data-skin="blue"] { color: #6cc4ff; }
+.chat-meta strong[data-skin="green"] { color: #7de38a; }
+.chat-meta strong[data-skin="yellow"] { color: var(--accent); }
+.chat-meta strong[data-skin="purple"] { color: #c9a4ff; }
+.chat-meta strong[data-skin="pink"] { color: #ff96d5; }
+.chat-leader { margin-right: .35em; color: var(--accent); }
 .chat-message p { margin: .4rem 0 0; line-height: 1.5; white-space: pre-wrap; }
 .chat-form { display: flex; gap: .5rem; padding-top: 1rem; }
 .chat-form button { padding: .6rem; box-shadow: none; }

@@ -287,6 +287,7 @@ export function multiplayerScreen({
       latest.leaderId,
     ]);
     if (signatures.players !== rosterKey) {
+      chat.players(latest.players, latest.leaderId);
       players.clear();
       for (const player of latest.players) {
         players.child(

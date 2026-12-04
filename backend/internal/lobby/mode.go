@@ -27,7 +27,7 @@ func (m *Manager) configure(peer Peer, p *member, event, mode, difficulty string
 	}
 	if m.mode != mode {
 		m.countdown = time.Time{}
-		m.waiting = now.Add(WaitPeriod)
+		m.waiting = time.Time{} // Restarts once the new mode's roster is valid.
 	}
 	m.mode, m.difficulty = mode, difficulty
 	return true
@@ -39,5 +39,5 @@ func (m *Manager) returnAIToLobby(now time.Time) {
 	clear(m.returned)
 	m.resultAnnounced = false
 	m.rematchDeadline = time.Time{}
-	m.waiting = now.Add(WaitPeriod)
+	m.waiting = time.Time{} // advance restarts it for a valid roster.
 }
