@@ -269,14 +269,18 @@ summary { cursor: pointer; color: var(--accent); font-size: .875rem; padding: .5
 .match-roster { display: flex; justify-content: center; gap: 2rem; flex-wrap: wrap; margin: 2rem 0; }
 .match-roster article { display: flex; flex-direction: column; align-items: center; gap: .75rem; overflow-wrap: anywhere; max-width: 10rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Two columns: chat fills the space under the contenders, beside the tall map panel. */
 @media (max-width: 1000px) {
-  .lobby-grid { grid-template-columns: minmax(220px, .9fr) minmax(280px, 1.1fr); }
-  .chat-panel { grid-column: 1 / -1; }
+  .lobby-grid { grid-template-columns: minmax(220px, .9fr) minmax(280px, 1.1fr); grid-template-areas: "players map" "chat map"; }
+  .lobby-grid > .player-panel { grid-area: players; }
+  .lobby-grid > .map-panel { grid-area: map; }
+  .lobby-grid > .chat-panel { grid-area: chat; }
   .chat-log { height: 250px; }
 }
 @media (max-width: 620px) {
-  .lobby-grid { grid-template-columns: minmax(0, 1fr); }
+  .lobby-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "players" "map" "chat"; }
   .multiplayer { padding: 1rem; }
+  .lobby-grid > .panel { padding: 1rem; }
   .connection-tools { justify-content: flex-start; }
   .connection-tools span { flex-basis: 100%; }
   .map-preview { height: 180px; }
@@ -397,4 +401,5 @@ input[aria-invalid=true] { border-color:var(--warn); }
 .mode-choices button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);background:var(--select);}
 .mode-choices button:hover:not(:disabled) {border-color:var(--cyan);}
 .mode-choices button[aria-pressed="true"]:disabled {opacity:.8;}
-@media (max-width:420px) {.mode-choices {grid-template-columns:1fr;}}
+/* Phones keep the three modes side by side, just tighter. */
+@media (max-width:420px) {.mode-choices button {padding:.55rem .2rem;} .mode-choices small {font-size:.65rem;}}

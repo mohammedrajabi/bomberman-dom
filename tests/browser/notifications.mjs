@@ -73,10 +73,11 @@ try {
     await delay(250);
     const layout = await page.evaluate(`(()=>{
       const a=document.querySelector('.game-arena').getBoundingClientRect(),r=document.querySelector('.powerup-notifications').getBoundingClientRect();
-      return {left:a.left,right:a.right,bottom:a.bottom,railRight:r.right,
+      // The rail sits beside the arena on wide screens and below it on narrow ones.
+      return {left:a.left,right:a.right,bottom:a.bottom,apart:a.right<=r.left||a.left>=r.right||a.bottom<=r.top||a.top>=r.bottom,
         clipped:[...document.querySelectorAll('.powerup-notification-card')].some(c=>{const p=c.querySelector('p');return p.getBoundingClientRect().bottom>c.getBoundingClientRect().bottom-3})};
     })()`);
-    assert.ok(layout.left >= layout.railRight && layout.right <= width && layout.bottom <= height, JSON.stringify({width,...layout}));
+    assert.ok(layout.apart && layout.left >= 0 && layout.right <= width && layout.bottom <= height, JSON.stringify({width,...layout}));
     assert.equal(layout.clipped, false, "card text fits at " + width);
     if (process.env.NOTIFICATION_SCREENSHOT && width===1280) {
       const shot=await page.command("Page.captureScreenshot", {format:"png"});

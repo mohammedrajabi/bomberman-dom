@@ -14,18 +14,26 @@
 .multiplayer[data-playing="true"]::before, .multiplayer[data-playing="true"]::after,
 body:has(.multiplayer[data-playing="true"])::before { display: none; }
 .multiplayer[data-playing="true"] .masthead { padding-bottom: .65rem; }
-/* Left: map name, player cards and power-up feed. Middle: arena. Right: chat.
-   With the player cards beside the arena, its tiles can use the freed height. */
+/* Wide: info panel (map, players, power-ups) | arena | chat. Medium: the info
+   panel and chat share the left column. Narrow: everything stacks under the
+   arena. --side and --reserve are the width and height the arena leaves free. */
 .game-layout {
-  --tile: min(56px, calc((100vw - 660px) / 15), calc((100svh - 185px) / 13));
+  --tile-max: 56px;
+  --side: 660px;
+  --reserve: 185px;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr) 300px;
+  grid-template-areas: "info stage chat";
   align-items: start;
   gap: 1rem;
   min-height: 0;
 }
+.game-stage {
+  --tile: min(var(--tile-max), calc((100vw - var(--side)) / 15), calc((100svh - var(--reserve)) / 13));
+  grid-area: stage;
+}
 .game-stage { min-width: 0; display: flex; align-items: center; flex-direction: column; gap: .6rem; }
-.game-info { min-width: 0; height: calc(100svh - 155px); display: flex; flex-direction: column; gap: .75rem; padding: 1rem; }
+.game-info { grid-area: info; min-width: 0; height: calc(100svh - 155px); display: flex; flex-direction: column; gap: .75rem; padding: 1rem; }
 /* Section headings match the chat panel's pixel heading. */
 .game-info .eyebrow { font-family: var(--pixel); font-size: .65rem; line-height: 1.5; letter-spacing: normal; color: var(--cyan); margin: 0; }
 .game-info .powerup-notifications { border-top: 1px solid var(--line); padding-top: .75rem; }
@@ -71,25 +79,46 @@ body:has(.multiplayer[data-playing="true"])::before { display: none; }
 /* The local player's tag uses the same lime accent as their HUD card. */
 .game-actor[data-self="true"] .actor-name { color: var(--accent-ink); background: #ffd23fb3; font-weight: 700; }
 .game-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; flex-wrap: wrap; font-size: .875rem; color: var(--text-soft); }
-.game-sidebar { min-width: 0; }
+.game-sidebar { grid-area: chat; min-width: 0; }
 .game-layout .chat-panel { height: calc(100svh - 155px); padding: 1rem; }
 .game-layout .chat-log { height: auto; flex: 1; min-height: 0; }
 .game-layout .chat-feedback { margin-top: .5rem; }
+@media (max-width: 1199px) {
+  /* The layout fills the screen height so the left column can split it. */
+  .multiplayer[data-playing="true"] .game-layout { flex: 1 1 0; }
+  .game-layout {
+    --side: 330px;
+    grid-template-columns: 240px minmax(0, 1fr);
+    grid-template-areas: "info stage" "chat stage";
+    grid-template-rows: minmax(0, auto) minmax(170px, 1fr);
+    align-items: stretch;
+  }
+  .game-stage { align-self: start; }
+  .game-info { height: auto; overflow-y: auto; }
+  .game-info .powerup-notifications, .powerup-notification-list { flex: none; }
+  .powerup-notification-list { height: 104px; }
+  .game-sidebar { display: flex; flex-direction: column; min-height: 0; }
+  .game-layout .chat-panel { flex: 1; height: auto; min-height: 0; }
+}
 @media (max-width: 850px) {
-  .multiplayer[data-playing="true"] { padding: .65rem; }
-  .game-layout { --tile: min(40px, calc((100vw - 180px) / 15), calc((100svh - 330px) / 13)); grid-template-columns: 140px minmax(0, 1fr); gap: .6rem; }
-  .game-info { height: calc(100svh - 330px); padding: .45rem; gap: .5rem; }
-  .game-info .powerup-notifications { padding-top: .5rem; }
-  .game-sidebar { grid-column:1 / -1; }
-  .game-layout .chat-panel { height: 150px; padding: .5rem; }
-  .game-layout .chat-panel h2 { display: none; }
-  .game-layout .chat-form { padding-top: .4rem; }
-  .game-hud { gap: .25rem; }
-  .game-hud article { padding: .1rem .25rem; }
-  .game-hud .character { display: none; }
-  .game-hud .muted { display: none; }
+  /* Phones and portrait tablets: the arena takes the full width on top and the
+     page scrolls to the info panel and chat. Game keys never scroll the page. */
+  .multiplayer[data-playing="true"] { height: auto; min-height: 100svh; overflow: visible; padding: .65rem; }
+  .multiplayer[data-playing="true"] .game-layout { flex: none; }
+  .multiplayer[data-playing="true"] .connection-tools > span { display: none; }
+  .game-layout {
+    --tile-max: 48px;
+    --side: 24px;
+    --reserve: 150px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage" "info" "chat";
+    grid-template-rows: none;
+    gap: .75rem;
+  }
+  .game-info { overflow: visible; padding: .75rem; }
+  .game-hud { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .game-layout .chat-panel { flex: none; height: 280px; padding: .75rem; }
   .game-controls { gap: .4rem; }
-  .game-controls .eyebrow { display: none; }
   .actor-name { display: none; }
   /* Rival tags would crowd small tiles, but the local tag is the only self marker. */
   .game-actor[data-self="true"] .actor-name { display: block; }
@@ -143,8 +172,7 @@ body:has(.multiplayer[data-playing="true"])::before { display: none; }
 .powerup-notifications { min-width:0; flex:1; min-height:0; display:flex; flex-direction:column; gap:.6rem; }
 
 .powerup-notification-list { position:relative; flex:1; min-height:0; overflow:auto; overflow-x:hidden; scrollbar-width:thin; scrollbar-color:var(--panel-border) transparent; }
-/* Wide rail cards put the description under the icon and title; the narrow
-   layout's thinner rail needs taller slots. */
+/* Cards put the description under the icon and title, so one slot height fits every layout. */
 .powerup-notification-slot { --slot-height:104px; position:absolute; top:0; left:0; width:100%; height:var(--slot-height); transform:translateY(calc(var(--slot) * (var(--slot-height) + 8px))); transition:transform .2s ease; }
 .powerup-notification-card {
   --notice-color:var(--accent);
@@ -169,13 +197,6 @@ body:has(.multiplayer[data-playing="true"])::before { display: none; }
 @keyframes powerup-notice-in { from { opacity:0; transform:translateX(-14px); } to { opacity:1; transform:translateX(0); } }
 @keyframes powerup-notice-out { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(-14px); } }
 @keyframes powerup-notice-countdown { from { transform:scaleX(1); } to { transform:scaleX(0); } }
-@media (max-width:850px) {
-  .powerup-notification-slot { --slot-height:120px; }
-  .powerup-notification-card { display:block; padding:.45rem; }
-  .powerup-notification-card img { float:left; width:20px; height:20px; margin-right:.35rem; }
-  .powerup-notification-card strong { min-height:20px; font-size:.75rem; }
-  .powerup-notification-card p { clear:both; font-size:.7rem; }
-}
 @media (prefers-reduced-motion:reduce) {
   .powerup-notification-slot { transition:none; }
   .powerup-notification-card, .powerup-notification-card[data-leaving="true"] { animation:none; }
