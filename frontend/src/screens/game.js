@@ -28,6 +28,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     )
     .children(tiles, actors);
   const combat = combatRenderer(arena);
+  const stage = element("div").class("game-stage");
   const spectator = element("p")
     .class("spectator-notice")
     .attr("role", "status")
@@ -49,8 +50,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
           hud,
           notifications.root,
         ),
-      element("div")
-        .class("game-stage")
+      stage
         .children(
           spectator,
           arena,
@@ -225,6 +225,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       keyboard?.resetMovement(!awaitingSpawn && !eliminated && !ended);
     const notice = `${eliminated}/${ended}/${data.activePlayers}`;
     if (notice !== spectatorText) {
+      stage.attr("data-spectating", eliminated && !ended);
       spectator
         .attr("hidden", !eliminated || ended)
         .text(

@@ -228,6 +228,8 @@ export function multiplayerScreen({
     registration.attr("hidden", !entered || !!self);
     lobby.attr("hidden", !self || started || ended);
     root.attr("data-playing", started);
+    // A plain attribute, not body:has(), so arena DOM changes skip body style checks.
+    document.body.dataset.playing = started;
     game.setActive(started, online);
     results.root.attr("hidden", !ended);
     if (ended)
