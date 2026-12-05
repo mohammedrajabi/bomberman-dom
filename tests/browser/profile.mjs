@@ -22,7 +22,7 @@ const server = createServer(async (req, res) => {
     const body = !path
       ? empty
       : path === "m4-browser.html"
-        ? await readFile(new URL("../m4-browser.html", import.meta.url))
+        ? await readFile(new URL("./m4-browser.html", import.meta.url))
         : revision
           ? execFileSync("git", ["show", revision + ":frontend/" + path], {
               stdio: ["ignore", "pipe", "ignore"],

@@ -49,6 +49,6 @@ go test -race ./...
 node --test tests/*.test.mjs
 ```
 
-For the browser check, copy `tests/m4-browser.html` temporarily to the frontend static root, serve that root locally, open the copied page in a foreground tab and wait for its result. Remove the temporary copy afterward. The fixture drives the production game screen with deterministic event and snapshot data to exercise all three HUD upgrades, pickup and destruction, stale-state protection, stable item node identity, and restoration from a full snapshot.
+For the browser check, copy `tests/browser/m4-browser.html` temporarily to the frontend static root, serve that root locally, open the copied page in a foreground tab and wait for its result. Remove the temporary copy afterward. The fixture drives the production game screen with deterministic event and snapshot data to exercise all three HUD upgrades, pickup and destruction, stale-state protection, stable item node identity, and restoration from a full snapshot.
 
 The foreground browser run sampled eight frame windows with four player HUDs, 14 remaining items, four bombs, 24 flame cells and 20 Hz snapshot delivery. The first window measured 53 FPS with a 33.2 ms p95 frame interval. The following seven windows measured 60 FPS with p95 intervals from 16.8 to 17.2 ms. No browser console errors were captured. These measurements cover a short renderer fixture on one machine. Sustained networked play on multiple devices, paint profiling, and the cause of the slower first window remain open for M5.

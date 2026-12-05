@@ -54,9 +54,6 @@ func (g *Game) ResolveResult(now time.Time) {
 	}
 	result := &Result{Mode: g.mode, MatchID: g.ID, Draw: g.activeCount() == 0, EndedAt: now.UnixMilli(), Standings: []Standing{}}
 	for _, p := range g.players {
-		if p.PermanentlyDisconnected && !p.Eliminated {
-			g.eliminate(p, "disconnected", now)
-		}
 		if !p.Eliminated && g.brain == nil {
 			result.WinnerID = p.ID
 		}

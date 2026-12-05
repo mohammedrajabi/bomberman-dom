@@ -36,8 +36,8 @@ func sweep(start, other, delta float64, horizontal bool, solid func(int, int) bo
 			if !solid(x, y) {
 				continue
 			}
-			// A non-owner already overlapping a newly placed bomb stays put;
-			// collision resolution must never push/teleport them to another tile.
+			// A mover already overlapping a solid tile stays put; collision
+			// resolution must never push/teleport them to another tile.
 			if start+HalfSize > float64(cell)+epsilon && start-HalfSize < float64(cell+1)-epsilon {
 				return start
 			}

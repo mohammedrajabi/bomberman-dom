@@ -9,6 +9,8 @@ import { gameSettings } from "../components/game-settings.js";
 import { createGamePreferences } from "../game/preferences.js";
 import { fpsCounter } from "../components/fps-counter.js";
 
+const mapLabel = (mapId) => mapId[0].toUpperCase() + mapId.slice(1);
+
 export function multiplayerScreen({
   status,
   detail,
@@ -76,7 +78,7 @@ export function multiplayerScreen({
     mapId,
     button: element("button")
       .attr("type", "button")
-      .text(mapId[0].toUpperCase() + mapId.slice(1))
+      .text(mapLabel(mapId))
       .on("click", () => send("lobby.map_select", { mapId })),
   }));
   const mapHint = element("p").class("muted");
@@ -323,7 +325,7 @@ export function multiplayerScreen({
     difficultyField.attr("hidden", selected==="ffa");
     aiPreview.attr("hidden", selected==="ffa");
     soloStart.attr("hidden", selected!=="solo").attr("disabled", locked || latest.playerCount!==1 || latest.status==="countdown");
-    mapName.text(`${latest.mapId[0].toUpperCase()}${latest.mapId.slice(1)}`);
+    mapName.text(mapLabel(latest.mapId));
     preview
       .attr("data-theme", latest.mapId)
       .attr("aria-label", `${latest.mapId} theme preview, decorative only`);

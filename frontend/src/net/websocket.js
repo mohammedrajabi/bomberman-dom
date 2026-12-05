@@ -1,6 +1,7 @@
 // Go remains the authority for identity and the 30-second reservation.
 const grace = 30_000;
 const maxBackoff = 4_000;
+const expiredMessage = "Your session expired. Join again to play.";
 
 export function createSocketClient({
   getToken = () => "",
@@ -54,7 +55,7 @@ export function createSocketClient({
     if (deadline !== undefined) return;
     deadline = now() + grace;
     expiry = schedule(
-      () => expired("Your session expired. Join again to play."),
+      () => expired(expiredMessage),
       grace,
     );
   }
@@ -68,7 +69,7 @@ export function createSocketClient({
     }
     startWindow();
     if (now() >= deadline)
-      return expired("Your session expired. Join again to play.");
+      return expired(expiredMessage);
     const delay = Math.min(500 * 2 ** attempt++, maxBackoff);
     cancel(retry);
     if (now() + delay < deadline) retry = schedule(connect, delay);
@@ -77,7 +78,7 @@ export function createSocketClient({
     if (socket) return;
     if (getToken()) startWindow();
     if (deadline !== undefined && now() >= deadline)
-      return expired("Your session expired. Join again to play.");
+      return expired(expiredMessage);
     cancel(retry);
     onStatus(
       deadline === undefined && !attempt ? "Connecting…" : "Reconnecting…",
