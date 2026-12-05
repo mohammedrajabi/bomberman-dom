@@ -32,14 +32,14 @@ func (g *Game) pushBomb(p *Player, x, y float64, direction string) bool {
 		probe.X += 4 * epsilon
 	}
 	for _, bomb := range g.bombs {
-		if !intersects(&probe, bomb.Cell) || (bomb.OwnerID == p.ID && bomb.OwnerPassage) {
+		if !intersects(&probe, bomb.Cell) || bomb.passes(p.ID) {
 			continue
 		}
 		dest := Cell{bomb.X + delta.X, bomb.Y + delta.Y}
 		if !g.canPushInto(dest) {
 			return false
 		}
-		bomb.Cell, bomb.OwnerPassage = dest, false
+		bomb.Cell, bomb.Passage = dest, nil
 		g.refreshBlastReach()
 		g.stateSequence++
 		g.emit("bomb.pushed", *bomb, g.lastStep.Add(Step))

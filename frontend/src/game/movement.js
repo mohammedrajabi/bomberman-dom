@@ -12,7 +12,7 @@ export function solidFor(world, p, x, y) {
   const tile = a.tiles[y * a.columns + x];
   if (tile === "wall" || (tile === "block" && !p.blockPass)) return true;
   if (p.bombPass) return false;
-  return world.bombs.some(b => b.x === x && b.y === y && !(b.ownerId === p.id && b.ownerPassage));
+  return world.bombs.some(b => b.x === x && b.y === y && !b.passage?.includes(p.id));
 }
 export function sweep(start, other, delta, h, solid) {
   let target = start + delta;
@@ -92,8 +92,9 @@ export function advanceMovement(p, milliseconds, world) {
       p.moving = true;
       p.strideDirection = strideDirection(dx, dy, p.travelDirection);
     }
+    // Players who stood on a new bomb may leave it, but not walk back in.
     for (const bomb of world.bombs)
-      if (bomb.ownerId === p.id && !intersects(p, bomb)) bomb.ownerPassage = false;
+      if (bomb.passage?.includes(p.id) && !intersects(p, bomb)) bomb.passage = bomb.passage.filter(id => id !== p.id);
     milliseconds -= dt;
   }
 }

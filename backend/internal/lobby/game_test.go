@@ -73,7 +73,7 @@ func TestInputReceiptAndSimulationAcknowledgementsStayDistinct(t *testing.T) {
 	if p.Sequence != 1 || p.ProcessedSequence != 0 || p.X != 1.5 || p.Speed != game.Speed {
 		t.Fatalf("receipt was simulated or client speed trusted: %+v", p)
 	}
-	if len(state.Bombs) != 1 || !state.Bombs[0].OwnerPassage {
+	if len(state.Bombs) != 1 || len(state.Bombs[0].Passage) != 1 {
 		t.Fatal("prediction passage state missing")
 	}
 	m.Tick(started.Add(game.Step))

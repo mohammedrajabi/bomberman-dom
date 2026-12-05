@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"math"
+	"slices"
 	"time"
 )
 
@@ -30,11 +31,13 @@ type Bomb struct {
 	ID      string `json:"id"`
 	OwnerID string `json:"ownerId"`
 	Cell
-	ExplodeAt    int64 `json:"explodeAt"`
-	Range        int   `json:"range"`
-	OwnerPassage bool  `json:"ownerPassage"`
-	Manual       bool  `json:"manual"`
-	Triggered    bool  `json:"triggered"`
+	ExplodeAt int64 `json:"explodeAt"`
+	Range     int   `json:"range"`
+	// Passage lists players who overlapped the tile when the bomb appeared.
+	// They may walk off it; each loses passage once fully outside the tile.
+	Passage   []string `json:"passage,omitempty"`
+	Manual    bool     `json:"manual"`
+	Triggered bool     `json:"triggered"`
 }
 
 func (g *Game) entityID(kind string) string {
@@ -76,7 +79,13 @@ func (g *Game) PlaceBomb(id string, now time.Time) (string, string) {
 	if count >= p.BombCapacity {
 		return "bomb_capacity", "Your active bomb capacity is reached."
 	}
-	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange, OwnerPassage: true}
+	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange}
+	// Anyone standing on the tile, not just the owner, can step off the new bomb.
+	for _, other := range g.players {
+		if !other.Eliminated && !other.Respawning && !other.PermanentlyDisconnected && intersects(other, cell) {
+			bomb.Passage = append(bomb.Passage, other.ID)
+		}
+	}
 	// Detonator bombs keep the normal fuse; Manual means the owner may also
 	// trigger them early.
 	bomb.Manual = p.Detonator
@@ -93,10 +102,18 @@ func intersects(p *Player, cell Cell) bool {
 		p.Y+HalfSize > float64(cell.Y)+epsilon && p.Y-HalfSize < float64(cell.Y+1)-epsilon
 }
 
+func (b *Bomb) passes(id string) bool {
+	return slices.Contains(b.Passage, id)
+}
+
 func (g *Game) revokePassage() {
 	for _, bomb := range g.bombs {
-		if p := g.find(bomb.OwnerID); p == nil || p.Eliminated || !intersects(p, bomb.Cell) {
-			bomb.OwnerPassage = false
+		bomb.Passage = slices.DeleteFunc(bomb.Passage, func(id string) bool {
+			p := g.find(id)
+			return p == nil || p.Eliminated || !intersects(p, bomb.Cell)
+		})
+		if len(bomb.Passage) == 0 {
+			bomb.Passage = nil
 		}
 	}
 }
@@ -113,7 +130,7 @@ func (g *Game) solidFor(p *Player, x, y int) bool {
 		return false
 	}
 	for _, bomb := range g.bombs {
-		if bomb.X == x && bomb.Y == y && !(bomb.OwnerID == p.ID && bomb.OwnerPassage) {
+		if bomb.X == x && bomb.Y == y && !bomb.passes(p.ID) {
 			return true
 		}
 	}

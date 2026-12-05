@@ -89,7 +89,7 @@ test("steady delayed snapshots do not duplicate already simulated movement", () 
 test("same-tick combat changes rebase; stale snapshots, death and reset are safe", () => {
   const p=createPredictor();p.reset(state(),"0",0);
   p.input({sequence:1,direction:"right",moving:true},0);
-  const blocked={...state(0),stateSequence:2,bombs:[{id:"b",x:4,y:3,ownerId:"other",ownerPassage:true}]};
+  const blocked={...state(0),stateSequence:2,bombs:[{id:"b",x:4,y:3,ownerId:"other",passage:["other"]}]};
   assert.equal(p.accept(blocked,20),true);
   assert.ok(p.sample(200).x<=3.5+1e-8);
   assert.equal(p.accept(state(),30),false);

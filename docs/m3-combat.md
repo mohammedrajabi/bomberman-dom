@@ -23,7 +23,7 @@ All players receive the same initial values. No power-ups, upgrades, bomb moveme
 
 Space sends one placement request per deliberate press; keyboard repeats and typing in chat cannot place bombs. The server selects the player from the authenticated socket and uses `floor(x), floor(y)` of that player's center coordinates. Client owner IDs, coordinates, damage, and explosion reports have no authority. Bombs require empty tiles, a connected/non-eliminated participant, free capacity, and a tile without another bomb. Requests are limited to one per 100 ms per player, including unsuccessful requests after the initial eligibility checks.
 
-Bombs use stable match-scoped IDs, an owner, tile coordinates, range, and an absolute `explodeAt` timestamp. They are solid obstacles. The owner initially ignores their new bomb in collision checks; this permission is irreversibly revoked as soon as their entire one-tile collision box stops intersecting the bomb tile. Approaching players are blocked. If a non-owner was already overlapping the tile when the bomb appeared, collision holds them in place rather than teleporting them; only the owner has passage permission. Placed bombs remain live if their owner disconnects or is eliminated.
+Bombs use stable match-scoped IDs, an owner, tile coordinates, range, and an absolute `explodeAt` timestamp. They are solid obstacles. Every living player overlapping the tile when the bomb appears, owner or not, initially ignores it in collision checks (the bomb's `passage` list). Each player's permission is irreversibly revoked as soon as their entire one-tile collision box stops intersecting the bomb tile, so nobody is trapped by a bomb placed under them. Approaching players are blocked. A pushed bomb clears its passage list. Placed bombs remain live if their owner disconnects or is eliminated.
 
 Each simulation step moves players, revokes exited passage permissions, expires old flames, resolves due bombs and chains, applies damage, then determines the result. Fuse/flame boundaries are quantized to the 50 ms step. A bomb placed into existing flames chains on the next step. Capacity is released at detonation rather than at flame expiration.
 
@@ -96,14 +96,14 @@ stats = {bombsPlaced, blocksDestroyed, eliminations}
 stateSequence, eventSequence,
 status: "playing" | "ended",
 activePlayers,
-bombs: [{id, ownerId, x, y, explodeAt, range, ownerPassage}, ...],
+bombs: [{id, ownerId, x, y, explodeAt, range, passage}, ...],
 flames: [{id, bombId, ownerId, tiles: [{x,y},...], expiresAt}, ...],
 mapRevision,
 destroyedBlocks: [{x,y}, ...],
 result?                         // Same immutable result as game.ended
 ```
 
-Player snapshots add `lives`, `eliminated`, `invincibleUntil`, `bombCapacity`, `flameRange`, and `stats`. Bomb `ownerPassage` and simulated movement intent are now broadcast for local collision prediction; request cooldowns and session tokens remain private. All permissions and game outcomes remain server-authoritative. Snapshots carry all current entities and combat state; effects are not required to reconstruct the world. See [movement timing and reconciliation](movement-responsiveness.md).
+Player snapshots add `lives`, `eliminated`, `invincibleUntil`, `bombCapacity`, `flameRange`, and `stats`. Bomb `passage` (player IDs still allowed to walk off the bomb) and simulated movement intent are now broadcast for local collision prediction; request cooldowns and session tokens remain private. All permissions and game outcomes remain server-authoritative. Snapshots carry all current entities and combat state; effects are not required to reconstruct the world. See [movement timing and reconciliation](movement-responsiveness.md).
 
 `stateSequence` increases for actions/state changes as well as simulation ticks, so a bomb placed between ticks cannot be discarded as a duplicate same-tick snapshot. `eventSequence` increases monotonically within a match. The frontend ignores old/wrong-match snapshots/events and reconciles entities by ID; a resume seeds the event cursor from the full snapshot.
 

@@ -62,6 +62,30 @@ func TestBombPlacementValidation(t *testing.T) {
 	}
 }
 
+func TestPlayerCanLeaveARivalBombPlacedUnderThem(t *testing.T) {
+	g := openGame()
+	p, rival := g.players[0], g.players[1]
+	// The rival's bomb lands on tile (3,3) while the player still overlaps it.
+	rival.X, rival.Y = 3.5, 3.5
+	p.X, p.Y = 3.9, 3.5
+	place(t, g, rival.ID, epoch)
+	rival.X, rival.Y = 9.5, 9.5
+	if b := g.bombs[0]; !b.passes(p.ID) || !b.passes(rival.ID) {
+		t.Fatal("players on the tile did not get passage", b.Passage)
+	}
+	input(t, g, 1, "right", true)
+	ticks(g, 6)
+	if p.X <= 4.5 || g.bombs[0].passes(p.ID) {
+		t.Fatal("player stayed stuck on the rival bomb", p.X)
+	}
+	// Once off the tile the bomb is solid for them again.
+	input(t, g, 2, "left", true)
+	ticks(g, 10)
+	if p.X < 4.5-1e-9 {
+		t.Fatal("player re-entered the rival bomb", p.X)
+	}
+}
+
 func TestBombOwnerExitAndReentryCollision(t *testing.T) {
 	g := openGame()
 	p := g.players[0]
@@ -70,12 +94,12 @@ func TestBombOwnerExitAndReentryCollision(t *testing.T) {
 	place(t, g, "0", epoch)
 	input(t, g, 1, "right", true)
 	ticks(g, 1)
-	if !g.bombs[0].OwnerPassage || !intersects(p, g.bombs[0].Cell) {
+	if !g.bombs[0].passes(p.ID) || !intersects(p, g.bombs[0].Cell) {
 		t.Fatal("owner passage revoked before full exit")
 	}
 	// At 3 tiles/s, fully clearing the original tile takes a full tile of travel.
 	ticks(g, 6)
-	if g.bombs[0].OwnerPassage || intersects(p, g.bombs[0].Cell) {
+	if g.bombs[0].passes(p.ID) || intersects(p, g.bombs[0].Cell) {
 		t.Fatal("owner passage not revoked on full exit")
 	}
 	input(t, g, 2, "left", true)

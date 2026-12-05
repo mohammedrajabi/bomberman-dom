@@ -109,7 +109,7 @@ func TestBombPushObstacles(t *testing.T) {
 				if b.X != 5 || b.Y != 3 || p.X <= 3.5 {
 					t.Fatal("push did not clear collision", p.X, b)
 				}
-				if b.OwnerID != "1" || b.Range != 3 || b.ExplodeAt != epoch.Add(time.Second).UnixMilli() || b.OwnerPassage {
+				if b.OwnerID != "1" || b.Range != 3 || b.ExplodeAt != epoch.Add(time.Second).UnixMilli() || b.Passage != nil {
 					t.Fatal("push changed bomb rules")
 				}
 				if e := g.TakeEvents(); len(e) != 1 || e[0].Event != "bomb.pushed" {

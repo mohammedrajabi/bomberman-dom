@@ -33,7 +33,7 @@ func TestRespawnHomeAndWait(t *testing.T) {
 		t.Fatal(code)
 	}
 	g.Arena.Tiles[Columns+2] = Empty
-	g.bombs = []*Bomb{{Cell: Cell{2, 1}, OwnerID: p.ID, OwnerPassage: true, ExplodeAt: epoch.Add(time.Hour).UnixMilli()}}
+	g.bombs = []*Bomb{{Cell: Cell{2, 1}, OwnerID: p.ID, Passage: []string{p.ID}, ExplodeAt: epoch.Add(time.Hour).UnixMilli()}}
 	ticks(g, 1)
 	if !p.Respawning {
 		t.Fatal("spawned on owned bomb")
