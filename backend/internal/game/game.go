@@ -67,13 +67,10 @@ func New(id, theme string, roster []Identity, now time.Time, seed int64) *Game {
 }
 
 func NewWithConfig(id, theme string, roster []Identity, now time.Time, seed int64, config Config) *Game {
-	if config.DetonatorLifetime == 0 {
-		config.DetonatorLifetime = DefaultDetonatorLifetime
-	}
 	if err := ValidateRoster(roster); err != nil {
 		panic(err)
 	} // Internal invariant, never built from client payloads.
-	if config.Fuse < Step || config.FlameDuration < Step || config.Invincibility < Step || config.DetonatorLifetime < Step || config.Capacity < 1 || config.Range < 1 || config.Lives < 1 {
+	if config.Fuse < Step || config.FlameDuration < Step || config.Invincibility < Step || config.Capacity < 1 || config.Range < 1 || config.Lives < 1 {
 		panic("invalid combat configuration")
 	}
 	g := &Game{mode: "ffa", ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}

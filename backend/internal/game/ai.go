@@ -68,9 +68,6 @@ func (g *Game) driveBot(now time.Time) {
 			target, action := g.planBot(now, hazard, !now.Before(b.nextBomb))
 			if action == "bomb" && !now.Before(b.nextBomb) {
 				test := Bomb{Cell: cell, Range: p.FlameRange, OwnerID: p.ID, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli()}
-				if p.Detonator {
-					test.ExplodeAt = now.Add(g.Config.DetonatorLifetime).UnixMilli()
-				}
 				escape, choice := g.planBot(now, g.danger(now, &test), false)
 				if choice != "escape" {
 					target, action = g.planBot(now, hazard, false)

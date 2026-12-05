@@ -16,7 +16,7 @@ Abilities start false, persist through damage and session resumption, and reset 
 
 With both Bomb Push and Bomb Pass, movement first attempts a valid push. If blocked, Bomb Pass still allows walking through the bomb. Pushes are inferred only from actual forward motion, never from read-only buffered-turn collision probes. Disconnected but living players still occupy a destination until their slot is permanently removed. Competing pushes are serialized in the normal simulation order. A bomb due to explode can move in that tick and explode from its new authoritative tile. Passing through bombs or blocks gives no explosion immunity.
 
-Bombs placed after acquiring Detonator capture a **15-second maximum lifetime** instead of the normal two-second fuse. This safety deadline is a custom design choice for match progression. Manual detonation or chain reactions can end them sooner. Earlier bombs keep their original two-second deadline, including when the owner collects Detonator later. Manual requests mark the selected bomb triggered; the next simulation tick resolves it through the existing explosion and chain-reaction code. Requests are validated against connection, life, elimination, ability and a 100 ms action rate limit. The client never chooses a bomb ID or position.
+All bombs keep the normal two-second fuse, including bombs placed after acquiring Detonator; pressing E only lets the owner set off the oldest one earlier. Bombs placed with Detonator are marked `manual` so AI opponents treat them as able to explode at any moment. Manual requests mark the selected bomb triggered; the next simulation tick resolves it through the existing explosion and chain-reaction code. Requests are validated against connection, life, elimination, ability and a 100 ms action rate limit. The client never chooses a bomb ID or position.
 
 ## Configuration
 
@@ -25,12 +25,11 @@ Bombs placed after acquiring Detonator capture a **15-second maximum lifetime** 
 | Setting | Default |
 | --- | --- |
 | `Config.Fuse` | 2 seconds |
-| `Config.DetonatorLifetime` | `DefaultDetonatorLifetime`, 15 seconds |
 | `Config.Powerups.DropChance` | 0.30 per destroyed block |
 | `Config.Powerups.Weights` | Ordered `[]DropWeight{Type, Weight}` below |
 | `game.MaxLives` | 5 |
 
-The Detonator lifetime must be at least one simulation step; zero selects the default. A nil weights slice selects the default distribution. Nonpositive weights are ignored; an empty or all-zero distribution disables item selection. Use the supported type names below when configuring weights.
+A nil weights slice selects the default distribution. Nonpositive weights are ignored; an empty or all-zero distribution disables item selection. Use the supported type names below when configuring weights.
 
 | Type | Weight | Share of successful drops |
 | --- | --- | --- |
@@ -157,4 +156,4 @@ These samples show no substantial presentation-rate regression, with approximate
 
 The production four-client foreground gameplay sample measured **60 FPS**, **16.9 ms p95**, with zero frames above the runner's slow-frame threshold. Its 511 application WebSocket handlers measured 0.1 ms median and 0.5 ms p95. The final deterministic advanced four-client run measured **49.5 FPS / 33.4 ms p95**, 38 layouts, 458 style recalculations, 1092 ms main-thread task time and 2.33 MB sampled heap over its scenario window. Earlier four-client runs varied substantially, including 16.1 FPS in one production foreground sample and 52.8 FPS / 33.3 ms p95 in the advanced fixture. These observations show substantial sample variability and may involve machine/browser contention; the cause is not established by these tests. Isolated renderer measurements separate scene cost from concurrent clients, networking and automation.
 
-Physical keyboard feel under WAN latency, Firefox/other browsers, low-end GPUs, extended memory soak and production network jitter remain unverified. No performance result here establishes universal consistent 60 FPS. Client prediction intentionally waits on shared bomb pushes; the 120 ms slide is cosmetic and the server collision tile moves immediately. Configuring invalid/unknown drop type strings is unsupported. The 15-second Detonator deadline and push-first interaction are explicit initial balancing choices.
+Physical keyboard feel under WAN latency, Firefox/other browsers, low-end GPUs, extended memory soak and production network jitter remain unverified. No performance result here establishes universal consistent 60 FPS. Client prediction intentionally waits on shared bomb pushes; the 120 ms slide is cosmetic and the server collision tile moves immediately. Configuring invalid/unknown drop type strings is unsupported. The push-first interaction is an explicit initial balancing choice.

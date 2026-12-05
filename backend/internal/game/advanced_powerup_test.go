@@ -214,13 +214,13 @@ func TestPassDoesNotGrantImmunity(t *testing.T) {
 		}
 	}
 }
-func TestDetonatorOwnershipOrderAndLifetime(t *testing.T) {
+func TestDetonatorOwnershipOrderAndFuse(t *testing.T) {
 	g := openGame()
 	p := g.players[0]
 	if code, _ := g.Detonate(p.ID, epoch); code != "no_detonator" {
 		t.Fatal(code)
 	}
-	// Normal bombs retain their two-second fuse after the ability is acquired.
+	// Every bomb keeps the two-second fuse; Detonator only allows triggering early.
 	place(t, g, p.ID, epoch)
 	normal := g.bombs[0]
 	advancedItem(g, p, "detonator")
@@ -229,7 +229,7 @@ func TestDetonatorOwnershipOrderAndLifetime(t *testing.T) {
 	place(t, g, p.ID, epoch.Add(200*time.Millisecond))
 	manual := g.bombs[1]
 	if normal.Manual || normal.ExplodeAt != epoch.Add(2*time.Second).UnixMilli() || !manual.Manual ||
-		manual.ExplodeAt != epoch.Add(200*time.Millisecond+15*time.Second).UnixMilli() {
+		manual.ExplodeAt != epoch.Add(200*time.Millisecond+2*time.Second).UnixMilli() {
 		t.Fatal("placement fuse capture")
 	}
 	if code, _ := g.Detonate("1", epoch.Add(300*time.Millisecond)); code != "no_detonator" {
@@ -248,17 +248,35 @@ func TestDetonatorOwnershipOrderAndLifetime(t *testing.T) {
 	if code, _ := g.Detonate(p.ID, epoch.Add(350*time.Millisecond)); code != "detonate_rate_limited" {
 		t.Fatal(code)
 	}
-	// The maximum lifetime also works when the player never presses E.
+	// Without pressing E, a Detonator bomb explodes on its normal fuse.
 	g.players[0].X = 8.5
 	for now := epoch.Add(400 * time.Millisecond); now.Before(time.UnixMilli(manual.ExplodeAt)); now = now.Add(Step) {
 		g.Advance(now)
 	}
 	if len(g.bombs) != 1 {
-		t.Fatal("manual bomb expired before safety deadline")
+		t.Fatal("Detonator bomb exploded before its fuse")
 	}
 	g.Advance(time.UnixMilli(manual.ExplodeAt))
 	if len(g.bombs) != 0 {
-		t.Fatal("maximum lifetime ignored")
+		t.Fatal("Detonator bomb ignored its normal fuse")
+	}
+}
+func TestDetonatorBombCanExplodeBeforeItsFuse(t *testing.T) {
+	g := openGame()
+	p := g.players[0]
+	advancedItem(g, p, "detonator")
+	place(t, g, p.ID, epoch)
+	bomb := g.bombs[0]
+	if !bomb.Manual || bomb.ExplodeAt != epoch.Add(g.Config.Fuse).UnixMilli() {
+		t.Fatal("Detonator bomb should use the normal fuse")
+	}
+	p.X = 8.5
+	if code, msg := g.Detonate(p.ID, epoch.Add(500*time.Millisecond)); code != "" {
+		t.Fatal(code, msg)
+	}
+	g.Advance(epoch.Add(550 * time.Millisecond))
+	if len(g.bombs) != 0 || len(g.flames) != 1 {
+		t.Fatal("early detonation did not explode the bomb")
 	}
 }
 func TestDetonationValidationAndChain(t *testing.T) {

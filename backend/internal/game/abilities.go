@@ -3,7 +3,6 @@ package game
 import "time"
 
 const MaxLives = 5
-const DefaultDetonatorLifetime = 15 * time.Second
 
 type Abilities struct {
 	BombPush  bool `json:"bombPush"`

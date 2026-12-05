@@ -48,7 +48,7 @@ func TestDetonateProtocolAuthorityAndResume(t *testing.T) {
 	var restored game.Started
 	json.Unmarshal(resumed.last(t, "game.started"), &restored)
 	if !restored.Players[0].Detonator || len(restored.Bombs) != 1 || !restored.Bombs[0].Manual ||
-		restored.Bombs[0].ExplodeAt != now.Add(15*time.Second).UnixMilli() {
+		restored.Bombs[0].ExplodeAt != now.Add(game.Step).UnixMilli() {
 		t.Fatal("resume lost remote bomb")
 	}
 	command(m, resumed, "game.detonate", map[string]any{"matchId": "stale"}, now.Add(2*time.Millisecond))

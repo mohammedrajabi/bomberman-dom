@@ -16,6 +16,7 @@ export async function openBrowser() {
     binary,
     [
       "--headless=new",
+      "--mute-audio",
       "--no-first-run",
       "--disable-background-networking",
       "--disable-extensions",

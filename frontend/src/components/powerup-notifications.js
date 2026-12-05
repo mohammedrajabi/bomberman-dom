@@ -16,7 +16,7 @@ function description(item, maxLives) {
     case "bomb-push": return "Push bombs into a free adjacent tile.";
     case "bomb-pass": return "Walk through bombs. Blasts still hurt!";
     case "block-pass": return "Walk through destructible blocks, but not walls.";
-    case "detonator": return "Manually detonate your oldest bomb.";
+    case "detonator": return "Bombs keep their fuse; set off your oldest early.";
     case "extra-life": return `${item.lives} lives remaining (maximum ${maxLives}).`;
   }
 }

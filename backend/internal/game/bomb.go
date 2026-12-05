@@ -7,18 +7,17 @@ import (
 )
 
 type Config struct {
-	Powerups          PowerupConfig
-	Fuse              time.Duration
-	FlameDuration     time.Duration
-	Invincibility     time.Duration
-	Capacity          int
-	Range             int
-	Lives             int
-	DetonatorLifetime time.Duration
+	Powerups      PowerupConfig
+	Fuse          time.Duration
+	FlameDuration time.Duration
+	Invincibility time.Duration
+	Capacity      int
+	Range         int
+	Lives         int
 }
 
 func DefaultConfig() Config {
-	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3, DetonatorLifetime: DefaultDetonatorLifetime}
+	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3}
 }
 
 type Cell struct {
@@ -78,10 +77,9 @@ func (g *Game) PlaceBomb(id string, now time.Time) (string, string) {
 		return "bomb_capacity", "Your active bomb capacity is reached."
 	}
 	bomb := &Bomb{ID: g.entityID("bomb"), OwnerID: id, Cell: cell, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli(), Range: p.FlameRange, OwnerPassage: true}
-	if p.Detonator {
-		bomb.Manual = true
-		bomb.ExplodeAt = now.Add(g.Config.DetonatorLifetime).UnixMilli()
-	}
+	// Detonator bombs keep the normal fuse; Manual means the owner may also
+	// trigger them early.
+	bomb.Manual = p.Detonator
 	g.bombs = append(g.bombs, bomb)
 	g.refreshBlastReach()
 	g.stateSequence++

@@ -216,12 +216,12 @@ try {
   await hold(a, "d", 350);
   await press(a, " ");
   await all("qa.state.bombs.length===2");
-  await delay(2100);
-  await all("qa.state.bombs.length===2");
+  // Detonator bombs keep the normal two-second fuse; E sets off the oldest early.
+  // bomb.detonated is only sent for an E trigger, never for a fuse explosion.
   await press(a, "e");
-  await all('!qa.state.bombs.length && qa.events["bomb.exploded"]===2');
+  await all('!qa.state.bombs.length && qa.events["bomb.detonated"]===1 && qa.events["bomb.exploded"]===2');
   console.log(
-    "Extra Life HUD, manual fuse capture and manual chain reactions verified.",
+    "Extra Life HUD, early detonation and manual chain reactions verified.",
   );
 
   await phase("speed");

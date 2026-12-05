@@ -57,6 +57,10 @@ func (f *advancedFixture) phase(name string) {
 	if name == "detonate" {
 		cfg.Capacity = 2
 	}
+	if name == "push" {
+		// The pushed bomb must outlast the push, disconnect and resume checks.
+		cfg.Fuse = 15 * time.Second
+	}
 	g := NewWithConfig(fmt.Sprintf("advanced-%d", f.revision), "classic", roster(4), now, 4, cfg)
 	for i, p := range g.players {
 		p.SkinID = []string{"red", "blue", "green", "yellow"}[i]
