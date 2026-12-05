@@ -33,7 +33,8 @@ func (m *Manager) configure(peer Peer, p *member, event, mode, difficulty string
 	return true
 }
 
-func (m *Manager) returnAIToLobby(now time.Time) {
+// returnToLobby clears a finished solo or co-op match once every player has returned.
+func (m *Manager) returnToLobby() {
 	m.game = nil
 	m.match = nil
 	clear(m.returned)

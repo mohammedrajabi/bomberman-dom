@@ -22,9 +22,9 @@ const (
 	ChatInterval    = 750 * time.Millisecond // Minimum time between a player's chat messages to prevent spam.
 )
 
+// Peer represents a player's connection and defines how to send messages, close the connection, and check if it is active.
 // Peer implementations must enqueue without blocking and must be comparable.
 // Slow clients are disconnected by the transport, never allowed to stall the lobby.
-// Peer represents a player's connection and defines how to send messages, close the connection, and check if it is active.
 type Peer interface {
 	Send(string, any)
 	Replaced()
@@ -76,7 +76,7 @@ type State struct {
 	Rematching        bool         `json:"rematching"`
 }
 
-// This Manager struct is responsible for managing the multiplayer lobby state in your Bomberman game.
+// Manager owns the multiplayer lobby state and the current match.
 type Manager struct {
 	mode, difficulty string
 	mu               sync.Mutex
@@ -103,7 +103,7 @@ func failure(peer Peer, event, code, message string) {
 	peer.Send(event, map[string]string{"code": code, "message": message})
 }
 
-// find member by it's peer
+// find returns the member connected through peer.
 func (m *Manager) find(peer Peer) *member {
 	for _, p := range m.players {
 		if p.peer == peer {
@@ -271,7 +271,7 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 				failure(peer, "server.error", "match_started", "The match map is frozen.")
 				return
 			}
-			// only leader (first player joined) can chage the map
+			// only leader (first player joined) can change the map
 			if m.players[0] != p {
 				failure(peer, "server.error", "not_leader", "Only the lobby leader can change the map.")
 				return
@@ -298,11 +298,7 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 				m.history = append([]ChatMessage(nil), m.history[len(m.history)-HistoryLimit:]...)
 			}
 			// Only registered peers receive chat. Unregistered observers see skin availability only.
-			for _, player := range m.players {
-				if player.peer != nil {
-					player.peer.Send("chat.message", message)
-				}
-			}
+			m.sendPlayers("chat.message", message)
 			return
 		}
 	default:
@@ -389,7 +385,7 @@ func (m *Manager) advance(now time.Time) bool {
 	if m.game != nil && m.game.Result() != nil {
 		if m.mode != "ffa" {
 			if m.allReturned() {
-				m.returnAIToLobby(now)
+				m.returnToLobby()
 				return true
 			}
 			return changed
@@ -460,11 +456,7 @@ func (m *Manager) advance(now time.Time) bool {
 		m.resultAnnounced = false
 		m.rematching = false
 		m.countdown = time.Time{}
-		for _, p := range m.players {
-			if p.peer != nil {
-				p.peer.Send("game.started", m.game.Started())
-			}
-		}
+		m.sendPlayers("game.started", m.game.Started())
 		changed = true
 	}
 	return changed
@@ -632,33 +624,29 @@ func (m *Manager) publishGame(now time.Time, snapshot bool) {
 	// forfeit batch. Commands within one step cannot announce an early winner.
 	snapshot = m.game.Advance(now) || snapshot
 	for _, event := range m.game.TakeEvents() {
-		for _, p := range m.players {
-			if p.peer != nil {
-				p.peer.Send("game.event", event)
-			}
-		}
+		m.sendPlayers("game.event", event)
 	}
 	result := m.game.Result()
 	announce := result != nil && !m.resultAnnounced
 	if snapshot || announce {
-		state := m.game.Snapshot()
-		for _, p := range m.players {
-			if p.peer != nil {
-				p.peer.Send("game.snapshot", state)
-			}
-		}
+		m.sendPlayers("game.snapshot", m.game.Snapshot())
 	}
 	if announce {
 		m.resultAnnounced = true
 		if m.mode == "ffa" {
 			m.rematchDeadline = time.UnixMilli(result.EndedAt).Add(RematchPeriod)
 		}
-		for _, p := range m.players {
-			if p.peer != nil {
-				p.peer.Send("game.ended", result)
-			}
-		}
+		m.sendPlayers("game.ended", result)
 		m.broadcast(now)
+	}
+}
+
+// sendPlayers sends one event to every registered player who is connected.
+func (m *Manager) sendPlayers(event string, payload any) {
+	for _, p := range m.players {
+		if p.peer != nil {
+			p.peer.Send(event, payload)
+		}
 	}
 }
 

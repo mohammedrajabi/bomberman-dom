@@ -193,7 +193,7 @@ Communication uses JSON messages over a persistent WebSocket connection.
 - Players are eliminated if they do not reconnect within 30 seconds.
 - Lobby leadership transfers when the leader permanently leaves.
 
-## 10. Suggested Project Structure
+## 10. Project Structure
 
 ```text
 bomberman-dom/
@@ -208,17 +208,22 @@ bomberman-dom/
 ├── frontend/
 │   ├── index.html
 │   ├── assets/
-│   │   ├── sprites/
+│   │   ├── fonts/
 │   │   ├── maps/
-│   │   └── audio/
+│   │   ├── sprites/
+│   │   └── ui/
 │   ├── css/
-│   └── js/
-│       ├── framework/
-│       ├── app/
-│       ├── net/
-│       ├── screens/
+│   ├── framework/
+│   └── src/
+│       ├── main.js
+│       ├── audio/
 │       ├── components/
-│       └── game/
+│       ├── game/
+│       ├── net/
+│       └── screens/
+├── tests/
+│   ├── browser/
+│   └── fixtures/
 ├── docs/
 ├── go.mod
 └── README.md

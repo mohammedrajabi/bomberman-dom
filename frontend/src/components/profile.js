@@ -1,6 +1,8 @@
 import { element } from "../../framework/index.js";
 import { skinPicker } from "./characters.js";
 
+const storageKey = "bomberman.profile";
+
 export function profileForm({ editing = false, onSubmit }) {
   const inputId = editing ? "profile-nickname" : "join-nickname";
   const nickname = element("input")
@@ -12,7 +14,7 @@ export function profileForm({ editing = false, onSubmit }) {
   const picker = skinPicker(() => {});
   if (!editing) {
     try {
-      const saved = JSON.parse(localStorage.getItem("bomberman.profile"));
+      const saved = JSON.parse(localStorage.getItem(storageKey));
       if (typeof saved?.nickname === "string" && typeof saved?.skinId === "string") {
         nickname.value(saved.nickname);
         picker.select(saved.skinId);
@@ -56,7 +58,7 @@ export function profileForm({ editing = false, onSubmit }) {
       validate();
       picker.select(player.skinId);
       if (!editing) {
-        try { localStorage.setItem("bomberman.profile", JSON.stringify({nickname:player.nickname, skinId:player.skinId})); }
+        try { localStorage.setItem(storageKey, JSON.stringify({nickname:player.nickname, skinId:player.skinId})); }
         catch { /* Keep the current form values in memory. */ }
       }
     },

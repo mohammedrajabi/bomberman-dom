@@ -15,27 +15,10 @@ func (g *Game) tryRespawn(p *Player, now time.Time) {
 			c := Cell{x, y}
 			pos := Point{float64(x) + .5, float64(y) + .5}
 			distance := math.Abs(pos.X-p.home.X) + math.Abs(pos.Y-p.home.Y)
-			if distance >= best || g.Arena.Solid(x, y) || g.bombAt(c) != nil {
+			if distance >= best || g.Arena.Solid(x, y) || g.bombAt(c) != nil || g.burning(c, now.UnixMilli()) {
 				continue
 			}
-			burning := false
-			for _, f := range g.flames {
-				if now.UnixMilli() >= f.ExpiresAt {
-					continue
-				}
-				for _, tile := range f.Tiles {
-					if tile == c {
-						burning = true
-						break
-					}
-				}
-				if burning {
-					break
-				}
-			}
-			if !burning {
-				best, target = distance, pos
-			}
+			best, target = distance, pos
 		}
 	}
 	if !math.IsInf(best, 1) {

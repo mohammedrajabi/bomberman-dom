@@ -5,7 +5,6 @@ export function landingScreen(onEnter) {
     .class("cabinet")
     .attr("aria-labelledby", "title")
     .children(
-      element("div").class("menu-art").attr("aria-hidden", true),
       element("h1")
         .attr("id", "title")
         .children(

@@ -12,6 +12,21 @@ func (g *Game) bombAt(cell Cell) *Bomb {
 	return nil
 }
 
+// burning reports whether an unexpired flame covers cell.
+func (g *Game) burning(cell Cell, now int64) bool {
+	for _, f := range g.flames {
+		if now >= f.ExpiresAt {
+			continue
+		}
+		for _, tile := range f.Tiles {
+			if tile == cell {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (g *Game) blastReach(b *Bomb) (reach [4]int) {
 	for i, d := range blastDirections {
 		for n := 1; n <= b.Range; n++ {
