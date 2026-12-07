@@ -8,7 +8,9 @@ const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function headline(result, label, me, cooperative) {
   const champion = result.standings.find((player) => player.id === result.winnerId);
   const mode = `${result.mode === "solo" ? "SOLO" : "CO-OP"} · ${String(result.difficulty ?? "").toUpperCase()}`;
-  const eyebrow = cooperative ? mode
+  const timeUp = result.reason === "time";
+  const eyebrow = cooperative ? (timeUp ? `TIME UP · ${mode}` : mode)
+    : timeUp ? "TIME UP"
     : label === "victory" ? "LAST ONE STANDING"
       : label === "draw" ? "NO SURVIVORS"
         : champion ? `${champion.nickname} WINS` : "MATCH COMPLETE";
@@ -17,6 +19,8 @@ function headline(result, label, me, cooperative) {
       : label === "victory" ? "You win!" : "You lose";
   const knockouts = me ? count(me.stats.eliminations, "knockout") : "";
   const summary = !me ? (champion ? `${champion.nickname} wins!` : "No active players remain.")
+    : timeUp && label === "draw" ? `Time ran out with no clear winner · ${knockouts}`
+    : timeUp && label === "victory" && !cooperative ? `Most lives when time ran out · ${knockouts}`
     : label === "draw" ? `The last players fell together · ${knockouts}`
       : cooperative ? `${knockouts} · ${count(me.stats.blocksDestroyed, "block")} destroyed`
         : label === "victory" ? `Finished with ${me.lives} ${me.lives === 1 ? "life" : "lives"} and ${knockouts}`

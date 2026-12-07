@@ -15,7 +15,7 @@ func (g *Game) tryRespawn(p *Player, now time.Time) {
 			c := Cell{x, y}
 			pos := Point{float64(x) + .5, float64(y) + .5}
 			distance := math.Abs(pos.X-p.home.X) + math.Abs(pos.Y-p.home.Y)
-			if distance >= best || g.Arena.Solid(x, y) || g.bombAt(c) != nil || g.burning(c, now.UnixMilli()) {
+			if distance >= best || g.Arena.Solid(x, y) || g.bombAt(c) != nil || g.burning(c, now.UnixMilli()) || g.closingSoon(c, now, closingMargin) {
 				continue
 			}
 			best, target = distance, pos

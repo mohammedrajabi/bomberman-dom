@@ -20,6 +20,7 @@ type Snapshot struct {
 	Bombs           []Bomb    `json:"bombs"`
 	Flames          []Flame   `json:"flames"`
 	DestroyedBlocks []Cell    `json:"destroyedBlocks"`
+	ClosedCells     []Cell    `json:"closedCells"`
 	MapRevision     uint64    `json:"mapRevision"`
 	ActivePlayers   int       `json:"activePlayers"`
 	Status          string    `json:"status"`
@@ -35,6 +36,7 @@ type Started struct {
 	MapID         string        `json:"mapId"`
 	Arena         Arena         `json:"arena"`
 	StartedAt     int64         `json:"startedAt"`
+	Clock         *MatchClock   `json:"clock,omitempty"`
 	Snapshot
 }
 
@@ -54,6 +56,10 @@ type Game struct {
 	bombs         []*Bomb
 	flames        []Flame
 	destroyed     []Cell
+	closed        []Cell
+	clock         *MatchClock
+	nextClosing   int
+	suddenDeath   bool
 	mapRevision   uint64
 	nextEntity    uint64
 	eventSequence uint64
@@ -75,6 +81,7 @@ func NewWithConfig(id, theme string, roster []Identity, now time.Time, seed int6
 	}
 	g := &Game{mode: "ffa", ID: id, MapID: theme, Arena: Generate(seed), started: now, lastStep: now, Config: config}
 	g.dropRNG = newDropRNG(seed)
+	g.clock = newClock(now, config)
 	for i, identity := range roster {
 		p := spawn(identity, i, now)
 		p.Lives, p.BombCapacity, p.FlameRange = config.Lives, config.Capacity, config.Range
@@ -101,6 +108,7 @@ func (g *Game) Advance(now time.Time) bool {
 		g.lastStep = g.lastStep.Add(Step)
 		g.tick++
 		g.revokePassage()
+		g.collapse(g.lastStep)
 		g.resolveExplosions(g.lastStep)
 		g.damagePlayers(g.lastStep)
 		g.ResolveResult(g.lastStep)
@@ -119,7 +127,7 @@ func (g *Game) Advance(now time.Time) bool {
 }
 
 func (g *Game) Snapshot() Snapshot {
-	result := Snapshot{Mode: g.mode, MatchID: g.ID, Tick: g.tick, ServerTime: g.lastStep.UnixMilli(), Players: make([]Player, 0, len(g.players)), Bombs: []Bomb{}, Flames: append([]Flame{}, g.flames...), DestroyedBlocks: append([]Cell{}, g.destroyed...), MapRevision: g.mapRevision, ActivePlayers: g.activeCount(), Status: "playing", Result: g.result, StateSequence: g.stateSequence, EventSequence: g.eventSequence}
+	result := Snapshot{Mode: g.mode, MatchID: g.ID, Tick: g.tick, ServerTime: g.lastStep.UnixMilli(), Players: make([]Player, 0, len(g.players)), Bombs: []Bomb{}, Flames: append([]Flame{}, g.flames...), DestroyedBlocks: append([]Cell{}, g.destroyed...), ClosedCells: append([]Cell{}, g.closed...), MapRevision: g.mapRevision, ActivePlayers: g.activeCount(), Status: "playing", Result: g.result, StateSequence: g.stateSequence, EventSequence: g.eventSequence}
 	if g.brain != nil {
 		result.Difficulty = g.brain.difficulty
 	}
@@ -137,5 +145,5 @@ func (g *Game) Snapshot() Snapshot {
 }
 
 func (g *Game) Started() Started {
-	return Started{MaxLives: MaxLives, UpgradeLimits: g.Config.Powerups.Limits, ID: g.ID, MapID: g.MapID, Arena: g.Arena, StartedAt: g.started.UnixMilli(), Snapshot: g.Snapshot()}
+	return Started{MaxLives: MaxLives, UpgradeLimits: g.Config.Powerups.Limits, ID: g.ID, MapID: g.MapID, Arena: g.Arena, StartedAt: g.started.UnixMilli(), Clock: g.clockSnapshot(), Snapshot: g.Snapshot()}
 }

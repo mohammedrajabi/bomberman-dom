@@ -37,6 +37,34 @@ export function combatRenderer(arena) {
     }
   }
 
+  // Sudden death: a tile due to close shows a hazard warning, then a themed
+  // wall drops onto it. The tile itself only swaps class once, when it closes.
+  const closingNodes = new Map();
+  const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function warnClosing(cell, lead) {
+    const index = cell.y * 15 + cell.x;
+    if (!tiles[index] || types[index] === "wall" || closingNodes.has(index)) return;
+    const node = element("div").class("closing-warning")
+      .attr("style", `${tileStyle(cell)};--lead:${Math.max(0, Math.round(lead))}ms`);
+    closingNodes.set(index, node);
+    effects.child(node);
+  }
+  function close(cell, animate) {
+    const index = cell.y * 15 + cell.x;
+    closingNodes.get(index)?.remove();
+    closingNodes.delete(index);
+    if (!tiles[index] || types[index] === "wall") return false;
+    tiles[index].removeClass("tile-" + types[index]).class("tile-wall");
+    types[index] = "wall";
+    if (animate && !reduced()) {
+      const drop = element("div").class("wall-drop").attr("style", tileStyle(cell));
+      drop.on("animationend", () => drop.remove());
+      drop.on("animationcancel", () => drop.remove());
+      effects.child(drop);
+    }
+    return true;
+  }
+
   function addBomb(bomb, time) {
     const existing = bombNodes.get(bomb.id);
     if (existing) {
@@ -156,17 +184,20 @@ export function combatRenderer(arena) {
     bombs.clear();
     flames.clear();
     effects.clear();
+    closingNodes.clear();
     bombNodes.clear();
     flameNodes.clear();
   }
 
   return {
     clear,
+    warnClosing,
     release() { clear(); matchId = undefined; tiles = []; types = []; },
     start(id, nodes, kinds, sequence) {
       if (id !== matchId || tiles !== nodes) clear();
       else {
         effects.clear();
+        closingNodes.clear();
         // Restart fuse and flame envelopes against the server's restored clock.
         bombs.clear(); bombNodes.clear();
         flames.clear(); flameNodes.clear();
@@ -183,6 +214,7 @@ export function combatRenderer(arena) {
       for (const item of data.powerups ?? []) addItem(item);
       if (itemNodes.size) prune(itemNodes, data.powerups ?? []);
       for (const cell of data.destroyedBlocks ?? []) destroy(cell, true);
+      for (const cell of data.closedCells ?? []) close(cell, true);
       updateWarnings(data.bombs ?? []);
       for (const bomb of data.bombs ?? []) addBomb(bomb, data.serverTime);
       for (const flame of data.flames ?? []) addFlame(flame, data.serverTime);
@@ -209,6 +241,7 @@ export function combatRenderer(arena) {
         addFlame(event.data, event.serverTime);
       }
       if (event.event === "block.destroyed") destroy(event.data, true);
+      if (event.event === "arena.closed") close(event.data, true);
       return true;
     },
   };

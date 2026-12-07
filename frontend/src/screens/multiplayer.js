@@ -160,7 +160,9 @@ export function multiplayerScreen({
   const fps = fpsCounter(preferences);
   fps.refresh();
   if (!document.hidden) fps.start();
-  const game = gameScreen({ send, onLeave, preferences, getFrameStats: () => fps.stats, sound: name => audio.play(name) });
+  const game = gameScreen({ send, onLeave, preferences, getFrameStats: () => fps.stats, sound: name => audio.play(name),
+    // Sudden death switches to the racing track first: a scene change stops voices.
+    announce: (clip, stinger) => { audio.scene("sudden"); void audio.voice(clip, stinger); }, prepareAnnouncer: clip => audio.prepareVoice(clip) });
   const settings = gameSettings({
     preferences, audio,
     onOpen() { game.setSettingsOpen(true); },
@@ -282,7 +284,7 @@ export function multiplayerScreen({
       chatLocation = destination;
     }
     if (!currentId || ended || !latest.match) game.reset();
-    const scene = ended ? "results" : started ? "match" : self ? "lobby" : "menu";
+    const scene = ended ? "results" : started ? (game.suddenDeath ? "sudden" : "match") : self ? "lobby" : "menu";
     audio.scene(scene);
     if (ended && latest.result && soundedResult !== latest.result.matchId) {
       soundedResult = latest.result.matchId;

@@ -15,10 +15,13 @@ type Config struct {
 	Capacity      int
 	Range         int
 	Lives         int
+	// Zero MatchDuration disables the clock; zero SuddenDeath disables walls.
+	MatchDuration time.Duration
+	SuddenDeath   time.Duration
 }
 
 func DefaultConfig() Config {
-	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3}
+	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3, MatchDuration: MatchDuration, SuddenDeath: SuddenDeath}
 }
 
 type Cell struct {

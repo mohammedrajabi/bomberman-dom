@@ -3,6 +3,8 @@ const scores = {
   menu: [0.28, [62, 0, 69, 66, 0, 64, 69, 0, 62, 66, 71, 0, 69, 64, 0, 0]],
   lobby: [0.22, [55, 62, 0, 64, 67, 0, 64, 62, 57, 64, 0, 66, 69, 66, 62, 0]],
   match: [0.16, [52, 59, 64, 0, 55, 62, 67, 62, 52, 59, 64, 67, 69, 0, 66, 62]],
+  // Sudden death: the match riff a fourth higher at a racing tempo.
+  sudden: [0.12, [57, 64, 69, 64, 60, 67, 72, 67, 57, 64, 69, 72, 74, 72, 69, 64]],
   results: [
     0.32,
     [60, 64, 67, 72, 0, 71, 67, 64, 65, 69, 72, 0, 67, 64, 60, 0],
@@ -91,6 +93,19 @@ const cues = {
     { wave: "sine", from: 90, to: 30, at: 0.4, dur: 1, decay: 1.5, vol: 1.6 },
     { wave: "noise", from: 2000, to: 400, at: 0.4, dur: 0.7, smooth: 0.3, decay: 1.6 },
   ] },
+  // Air-raid siren over a sub boom: two rising wails, then the floor drops.
+  "match.sudden_death": { peak: 0.85, echo: [0.18, 0.3], layers: [
+    { wave: "sine", from: 70, to: 30, dur: 1.4, vol: 1.4, decay: 1.2 },
+    { wave: "noise", from: 5000, to: 500, dur: 0.9, vol: 0.5, smooth: 0.4, decay: 1.6 },
+    ...[0, 0.55].map((at) => ({ wave: "pulse", duty: 0.25, from: 330, to: 880, at, dur: 0.5, vol: 0.45, curve: 0.6, vibrato: [11, 0.03] })),
+    ...[0, 0.55].map((at) => ({ wave: "tri", from: 165, to: 440, at, dur: 0.5, vol: 0.5, curve: 0.6 })),
+  ] },
+  // A stone wall slamming down: a low thud with a gritty crunch.
+  "arena.closed": { peak: 0.55, layers: [
+    { wave: "sine", from: 130, to: 34, dur: 0.32, vol: 1.3, decay: 2.2 },
+    { wave: "noise", from: 2600, to: 300, dur: 0.24, vol: 0.6, smooth: 0.35, decay: 2 },
+    { wave: "pulse", duty: 0.25, from: 95, to: 50, dur: 0.08, vol: 0.4 },
+  ] },
   victory: { peak: 0.7, echo: [0.15, 0.3], layers: [
     ...line([67, 72, 76, 79, 0, 76, [84, 4]], 0.11, { wave: "pulse", duty: 0.25 }),
     ...line([48, 55, 52, [48, 2]], 0.22, { wave: "tri", vol: 0.9 }),
@@ -102,7 +117,7 @@ const cues = {
   ] },
 };
 const cueRate = 32000;
-// Announcer clips that shout each skin's name, played after the stinger.
+// Announcer clips: each skin's name, plus match calls such as "sudden-death".
 export const voiceUrl = (skinId) => `/assets/voice/${skinId}.wav`;
 const voiceDelay = 0.2;
 
@@ -373,13 +388,17 @@ export function createAudio({
       };
       source.start();
     },
-    // Stinger then the announced name. A newer click replaces the previous name.
-    async voice(skinId) {
+    // Fetch and decode a clip ahead of time so a mid-match call plays on cue.
+    prepareVoice(id) {
+      if (context) voiceFor(id).catch(() => {});
+    },
+    // Stinger then the announced clip. A newer call replaces the previous one.
+    async voice(skinId, stinger = "skin.select") {
       if (effectsOff()) return;
       stop(announcer);
       announcer = undefined;
       const requested = context.currentTime;
-      this.play("skin.select");
+      this.play(stinger);
       const token = ++voiceRequest;
       let buffer;
       try {

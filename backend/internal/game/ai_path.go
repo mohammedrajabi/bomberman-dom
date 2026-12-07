@@ -1,6 +1,9 @@
 package game
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 // Merge overlapping threats conservatively. End is zero for unthreatened tiles.
 type threat struct{ begin, end int64 }
@@ -24,6 +27,16 @@ func (g *Game) danger(now time.Time, hypothetical *Bomb) dangerGrid {
 			if f.ExpiresAt > now.UnixMilli() {
 				grid.mark(c, now.UnixMilli(), f.ExpiresAt)
 			}
+		}
+	}
+	// Tiles about to be walled over stay dangerous for good.
+	if g.clock != nil {
+		limit := now.Add(closingMargin).UnixMilli()
+		for _, closing := range g.clock.Closing[g.nextClosing:] {
+			if closing.At > limit {
+				break
+			}
+			grid.mark(closing.Cell, now.UnixMilli(), math.MaxInt64)
 		}
 	}
 	// Reuse the engine's blast geometry, including first struck blocks and bombs.

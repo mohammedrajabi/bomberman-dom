@@ -7,10 +7,11 @@ import { combatRenderer } from "../game/combat.js";
 import { createGamePreferences, keyLabel } from "../game/preferences.js";
 import { createFrameMeter } from "../game/frame-meter.js";
 import { powerupNotifications } from "../components/powerup-notifications.js";
+import { matchClock } from "../components/match-clock.js";
 const abilityKinds = [["bombPush","bomb-push","Bomb Push"],["bombPass","bomb-pass","Bomb Pass"],
   ["blockPass","block-pass","Block Pass"],["detonator","detonator","Detonator"]];
 
-export function gameScreen({ send, onLeave, preferences = createGamePreferences(), getFrameStats, sound = () => {} }) {
+export function gameScreen({ send, onLeave, preferences = createGamePreferences(), getFrameStats, sound = () => {}, announce = () => {}, prepareAnnouncer = () => {} }) {
   let bindings = preferences.bindings;
   let settingsOpen = false;
   const hud = element("div")
@@ -28,6 +29,24 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     )
     .children(tiles, actors);
   const combat = combatRenderer(arena);
+  // The banner covers only the outer wall row, so it never hides playable tiles.
+  const suddenBanner = element("div").class("sudden-banner").attr("hidden", true).attr("aria-hidden", true)
+    .child(element("span").text("Sudden death"));
+  const suddenNotice = element("p").class("sr-only").attr("role", "status");
+  arena.children(suddenBanner, suddenNotice);
+  let bannerTimer;
+  function showSuddenDeath() {
+    suddenNotice.text("Sudden death! Walls are closing in.");
+    suddenBanner.attr("hidden", false);
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => suddenBanner.attr("hidden", true), 3600);
+  }
+  let suddenPhase;
+  const clock = matchClock({
+    onWarn: (cell, lead) => combat.warnClosing(cell, lead),
+    // Final ten seconds tick like the lobby countdown.
+    onSecond: (seconds) => { if (seconds > 0 && seconds <= 10 && visible && !ended) sound("countdown"); },
+  });
   const stage = element("div").class("game-stage");
   const spectator = element("p")
     .class("spectator-notice")
@@ -52,6 +71,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
         ),
       stage
         .children(
+          clock.root,
           spectator,
           arena,
           element("div")
@@ -146,6 +166,11 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   }
   function render(now) {
     draw(timeline.sample(now), prediction.sample(now), now);
+    clock.tick(now);
+    if (suddenPhase !== clock.phase) {
+      suddenPhase = clock.phase;
+      arena.attr("data-sudden", suddenPhase === "sudden");
+    }
     const stats = getFrameStats ? getFrameStats() : frameMeter.sample(now);
     if (stats && stats !== lastStats) {
       lastStats = stats;
@@ -361,6 +386,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       prediction.reset(data, selfId, performance.now());
       lastState = data.stateSequence ?? data.tick;
       combat.start(data.id, tileNodes, data.arena.tiles, data.eventSequence);
+      clock.start(data, performance.now());
+      prepareAnnouncer("sudden-death");
       ready = true;
       draw(data.players);
       applyCombat(data);
@@ -371,11 +398,14 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       lastState = order;
       timeline.push(data, performance.now());
       prediction.accept(data, performance.now());
+      clock.sync(data.serverTime, performance.now());
       applyCombat(data);
     },
     event(data) {
       if (ready && combat.event(data)) {
-        sound(data.event);
+        if (data.event === "match.sudden_death") {
+          if (visible) { showSuddenDeath(); announce("sudden-death", data.event); }
+        } else sound(data.event);
         if (visible && data.event === "powerup.collected" && data.data.playerId === selfId)
           notifications.add(data.data, lifeLimit);
       }
@@ -399,8 +429,12 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       if (entering && !settingsOpen) arena.focus();
       reconcile();
     },
+    get suddenDeath() { return clock.phase === "sudden"; },
     reset() {
       notifications.clear();
+      clearTimeout(bannerTimer);
+      suddenBanner.attr("hidden", true);
+      clock.stop();
       if (!matchId) return;
       visible = false;
       ready = false;

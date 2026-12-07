@@ -32,7 +32,7 @@ body[data-playing="true"]::before {
 .game-layout {
   --tile-max: 56px;
   --side: 660px;
-  --reserve: 185px;
+  --reserve: 225px;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr) 300px;
   grid-template-areas: "info stage chat";
@@ -474,7 +474,7 @@ body[data-playing="true"]::before {
   .game-layout {
     --tile-max: 48px;
     --side: 24px;
-    --reserve: 150px;
+    --reserve: 190px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "stage" "info" "chat";
     grid-template-rows: none;
@@ -762,4 +762,68 @@ body[data-playing="true"]::before {
 
 .game-actor .actor-sprite[data-skin="relay"] {
   background: center / contain no-repeat url("../assets/sprites/relay.svg");
+}
+/* Match clock, centered above the arena: calm, then amber in the final
+   stretch, red during sudden death. --reserve includes its height. */
+.match-clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 1rem;
+  flex-shrink: 0;
+  padding: .4rem .8rem;
+  box-shadow: 4px 4px var(--shadow);
+  background: var(--panel-2);
+  border: 2px solid var(--panel-border);
+  font-family: var(--pixel);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.match-clock[hidden] {
+  display: none;
+}
+
+.match-clock-label {
+  color: var(--muted);
+  font-size: .6rem;
+  text-transform: uppercase;
+}
+
+.match-clock-time {
+  min-width: 4ch;
+  color: var(--text);
+  font-size: 1.05rem;
+  text-align: right;
+}
+
+.match-clock[data-phase="hurry"] .match-clock-time {
+  color: var(--accent);
+}
+
+.match-clock[data-phase="sudden"],
+.match-clock[data-phase="over"] {
+  border-color: #ff4f6d;
+}
+
+.match-clock[data-phase="sudden"] .match-clock-label,
+.match-clock[data-phase="sudden"] .match-clock-time,
+.match-clock[data-phase="over"] .match-clock-time {
+  color: #ff4f6d;
+}
+
+.match-clock[data-phase="sudden"] .match-clock-time {
+  display: inline-block;
+  animation: clock-beat 1s steps(1, end) infinite;
+}
+
+@keyframes clock-beat {
+  0% { transform: scale(1.18); }
+  30% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-clock[data-phase="sudden"] .match-clock-time {
+    animation: none;
+  }
 }

@@ -96,6 +96,7 @@ export function createPredictor() {
     base = { ...p, strideDirection: stride };
     if (snapshot.status === "ended") { base.inputMoving = false; history = []; }
     for (const cell of snapshot.destroyedBlocks ?? []) arena.tiles[cell.y * arena.columns + cell.x] = "empty";
+    for (const cell of snapshot.closedCells ?? []) arena.tiles[cell.y * arena.columns + cell.x] = "wall";
     world = { arena, bombs: (snapshot.bombs ?? []).map(b => ({ ...b })) };
     revision = snapshot.mapRevision; lastTime = snapshot.serverTime; lastOrder = order;
     correction = { x: 0, y: 0, at: now };

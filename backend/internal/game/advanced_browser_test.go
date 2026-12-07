@@ -107,6 +107,7 @@ func (f *advancedFixture) phase(name string) {
 		g.ID = fmt.Sprintf("fixture-%d", f.revision)
 		g.started = now
 		g.lastStep = now
+		g.clock = newClock(now, g.Config)
 		p, q, bot := g.players[0], g.players[1], g.brain.player
 		p.SkinID, q.SkinID = "red", "blue"
 		p.X, p.Y = 3.5, 3.5

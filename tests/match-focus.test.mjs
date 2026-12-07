@@ -30,6 +30,8 @@ test("entering a match moves focus to the arena unless settings are open", async
     createKeyboardController: (send, options) => createKeyboardController(send, { ...options, target, page }),
     combatRenderer: () => ({ snapshot() {}, start() {}, clear() {}, release() {} }),
     powerupNotifications: () => ({ root: element(), clear() {} }),
+    matchClock: () => ({ root: element(), start() {}, sync() {}, tick() {}, stop() {}, phase: undefined }),
+    setTimeout, clearTimeout,
     window: target, performance: { now: () => 0 },
     requestAnimationFrame() {}, cancelAnimationFrame() {},
   };

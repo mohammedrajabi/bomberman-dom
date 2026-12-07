@@ -175,4 +175,10 @@ test("results synchronize the player lineup and votes, allow withdrawal and exit
       winnerId: winningSide === "humans" ? "self" : "self/ai" }, "self", [], 1, true, 0);
     assert.equal(title(), expected, `${mode} ${winningSide}`);
   }
+  // Time up: survivors tied on lives make a draw, labelled as time running out.
+  screen.update({ ...result, matchId: "time", mode: "ffa", draw: true, winnerId: "", reason: "time" }, "self", [], 2, true, 0);
+  assert.equal(title(), "Draw!");
+  const all = descendants(screen.root.node).map((n) => n.content);
+  assert.ok(all.includes("TIME UP"));
+  assert.ok(all.some((text) => text.startsWith("Time ran out")));
 });

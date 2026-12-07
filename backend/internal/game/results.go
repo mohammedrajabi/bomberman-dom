@@ -16,14 +16,16 @@ type Standing struct {
 }
 
 type Result struct {
-	Mode        string     `json:"mode"`
-	Difficulty  string     `json:"difficulty,omitempty"`
-	WinningSide string     `json:"winningSide,omitempty"`
-	MatchID     string     `json:"matchId"`
-	WinnerID    string     `json:"winnerId"`
-	Draw        bool       `json:"draw"`
-	EndedAt     int64      `json:"endedAt"`
-	Standings   []Standing `json:"standings"`
+	Mode        string `json:"mode"`
+	Difficulty  string `json:"difficulty,omitempty"`
+	WinningSide string `json:"winningSide,omitempty"`
+	MatchID     string `json:"matchId"`
+	WinnerID    string `json:"winnerId"`
+	Draw        bool   `json:"draw"`
+	// Reason is "time" when the clock ran out; otherwise elimination ended it.
+	Reason    string     `json:"reason,omitempty"`
+	EndedAt   int64      `json:"endedAt"`
+	Standings []Standing `json:"standings"`
 }
 
 func (g *Game) Result() *Result { return g.result }
@@ -49,12 +51,35 @@ func (g *Game) ResolveResult(now time.Time) {
 		}
 	}
 	active := g.activeCount()
-	if active > 1 && (g.brain == nil || !g.brain.player.Eliminated) {
+	timeUp := g.timeUp(now)
+	if !timeUp && active > 1 && (g.brain == nil || !g.brain.player.Eliminated) {
 		return
 	}
-	result := &Result{Mode: g.mode, MatchID: g.ID, Draw: g.activeCount() == 0, EndedAt: now.UnixMilli(), Standings: []Standing{}}
+	result := &Result{Mode: g.mode, MatchID: g.ID, Draw: active == 0, EndedAt: now.UnixMilli(), Standings: []Standing{}}
+	// Survivors outrank the eliminated; among survivors, more lives rank higher.
+	ahead := func(p *Player) int {
+		rank := 1
+		for _, other := range g.players {
+			if p.Eliminated && (!other.Eliminated || other.eliminatedAt > p.eliminatedAt) ||
+				!p.Eliminated && !other.Eliminated && other.Lives > p.Lives {
+				rank++
+			}
+		}
+		return rank
+	}
+	if timeUp && active > 1 {
+		result.Reason = "time"
+		leaders := 0
+		for _, p := range g.players {
+			if !p.Eliminated && ahead(p) == 1 {
+				leaders++
+			}
+		}
+		// Humans and the AI both standing at time up is a draw.
+		result.Draw = leaders > 1 || g.brain != nil
+	}
 	for _, p := range g.players {
-		if !p.Eliminated && g.brain == nil {
+		if !p.Eliminated && g.brain == nil && !result.Draw && ahead(p) == 1 {
 			result.WinnerID = p.ID
 		}
 	}
@@ -72,12 +97,7 @@ func (g *Game) ResolveResult(now time.Time) {
 
 	}
 	for _, p := range g.players {
-		rank := 1
-		for _, other := range g.players {
-			if p.Eliminated && (!other.Eliminated || other.eliminatedAt > p.eliminatedAt) {
-				rank++
-			}
-		}
+		rank := ahead(p)
 		if g.brain != nil {
 			rank = 1
 			if !result.Draw && p.Team != result.WinningSide {

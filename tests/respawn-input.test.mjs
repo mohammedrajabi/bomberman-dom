@@ -28,6 +28,8 @@ test("game screen resumes held movement through prediction after immediate and d
     createKeyboardController: (send, options) => createKeyboardController(send, { ...options, target, page }),
     combatRenderer: () => ({ snapshot() {}, start() {}, clear() {}, release() {} }),
     powerupNotifications: () => ({ root: element(), clear() {} }),
+    matchClock: () => ({ root: element(), start() {}, sync() {}, tick() {}, stop() {}, phase: undefined }),
+    setTimeout, clearTimeout,
     window: target, performance: { now: () => now },
     requestAnimationFrame() {}, cancelAnimationFrame() {},
   };
