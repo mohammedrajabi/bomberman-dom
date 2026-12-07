@@ -67,16 +67,29 @@ func (g *Game) ResolveResult(now time.Time) {
 		}
 		return rank
 	}
+	humansAhead := false
 	if timeUp && active > 1 {
 		result.Reason = "time"
-		leaders := 0
-		for _, p := range g.players {
-			if !p.Eliminated && ahead(p) == 1 {
-				leaders++
+		if g.brain != nil {
+			// Sides compare their best survivor's lives; equal lives is a draw.
+			best := 0
+			for _, p := range g.players {
+				if !p.AI && !p.Eliminated {
+					best = max(best, p.Lives)
+				}
 			}
+			bot := g.brain.player
+			humansAhead = !bot.Eliminated && best > bot.Lives
+			result.Draw = !bot.Eliminated && best == bot.Lives
+		} else {
+			leaders := 0
+			for _, p := range g.players {
+				if !p.Eliminated && ahead(p) == 1 {
+					leaders++
+				}
+			}
+			result.Draw = leaders > 1
 		}
-		// Humans and the AI both standing at time up is a draw.
-		result.Draw = leaders > 1 || g.brain != nil
 	}
 	for _, p := range g.players {
 		if !p.Eliminated && g.brain == nil && !result.Draw && ahead(p) == 1 {
@@ -88,13 +101,12 @@ func (g *Game) ResolveResult(now time.Time) {
 		switch {
 		case result.Draw:
 			result.WinningSide = "draw"
-		case g.brain.player.Eliminated:
+		case g.brain.player.Eliminated || humansAhead:
 			result.WinningSide = "humans"
 		default:
 			result.WinningSide = "ai"
 			result.WinnerID = g.brain.player.ID
 		}
-
 	}
 	for _, p := range g.players {
 		rank := ahead(p)

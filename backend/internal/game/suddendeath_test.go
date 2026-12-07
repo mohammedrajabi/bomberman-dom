@@ -103,15 +103,47 @@ func TestTimeUpRanksByLives(t *testing.T) {
 	}
 }
 
-func TestAITimeUpIsDraw(t *testing.T) {
-	g := NewAIMatch("ai", "starlight", roster(1), epoch, 1, "solo", "easy")
-	g.clock.Closing = nil
-	g.players[0].Lives = 3
-	g.brain.player.Lives = 1
-	jump(g, epoch.Add(MatchDuration))
-	if r := g.Result(); r == nil || !r.Draw || r.WinningSide != "draw" || r.Reason != "time" {
-		t.Fatalf("result %+v", r)
+// At time up in AI modes, the side whose best survivor has more lives wins.
+func TestAITimeUpComparesLives(t *testing.T) {
+	for _, tc := range []struct {
+		mode   string
+		humans []int
+		bot    int
+		side   string
+		draw   bool
+		winner string
+	}{
+		{"solo", []int{3}, 1, "humans", false, ""},
+		{"solo", []int{1}, 2, "ai", false, "ai/ai"},
+		{"solo", []int{2}, 2, "draw", true, ""},
+		// Co-op: tied human leaders still beat a bot with fewer lives.
+		{"coop", []int{2, 2}, 1, "humans", false, ""},
+		{"coop", []int{1, 3}, 3, "draw", true, ""},
+	} {
+		g := NewAIMatch("ai", "starlight", roster(len(tc.humans)), epoch, 1, tc.mode, "easy")
+		g.clock.Closing = nil
+		for i, lives := range tc.humans {
+			g.players[i].Lives = lives
+		}
+		g.brain.player.Lives = tc.bot
+		jump(g, epoch.Add(MatchDuration))
+		r := g.Result()
+		if r == nil || r.Reason != "time" || r.WinningSide != tc.side || r.Draw != tc.draw || r.WinnerID != tc.winner {
+			t.Fatalf("%s %v vs %d: result %+v", tc.mode, tc.humans, tc.bot, r)
+		}
+		for _, s := range r.Standings {
+			if want := 1 + btoi(!tc.draw && s.Team != tc.side); s.Rank != want {
+				t.Fatalf("%s %v vs %d: %s rank %d", tc.mode, tc.humans, tc.bot, s.ID, s.Rank)
+			}
+		}
 	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func TestRespawnAndAIAvoidClosingTiles(t *testing.T) {

@@ -21,6 +21,7 @@ function headline(result, label, me, cooperative) {
   const summary = !me ? (champion ? `${champion.nickname} wins!` : "No active players remain.")
     : timeUp && label === "draw" ? `Time ran out with no clear winner · ${knockouts}`
     : timeUp && label === "victory" && !cooperative ? `Most lives when time ran out · ${knockouts}`
+    : timeUp && cooperative ? `${label === "victory" ? "More" : "Fewer"} lives than the AI when time ran out · ${knockouts}`
     : label === "draw" ? `The last players fell together · ${knockouts}`
       : cooperative ? `${knockouts} · ${count(me.stats.blocksDestroyed, "block")} destroyed`
         : label === "victory" ? `Finished with ${me.lives} ${me.lives === 1 ? "life" : "lives"} and ${knockouts}`

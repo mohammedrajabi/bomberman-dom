@@ -181,4 +181,13 @@ test("results synchronize the player lineup and votes, allow withdrawal and exit
   const all = descendants(screen.root.node).map((n) => n.content);
   assert.ok(all.includes("TIME UP"));
   assert.ok(all.some((text) => text.startsWith("Time ran out")));
+  // AI modes compare lives at time up too.
+  for (const [winningSide, expected, line] of [["humans", "You win!", "More lives"], ["ai", "You lose", "Fewer lives"]]) {
+    screen.update({ ...result, matchId: "time" + winningSide, mode: "solo", difficulty: "hard", winningSide, reason: "time",
+      winnerId: winningSide === "humans" ? "self" : "self/ai" }, "self", [], 1, true, 0);
+    assert.equal(title(), expected);
+    const text = descendants(screen.root.node).map((n) => n.content);
+    assert.ok(text.includes("TIME UP · SOLO · HARD"));
+    assert.ok(text.some((t) => t?.startsWith(`${line} than the AI when time ran out`)), winningSide);
+  }
 });
