@@ -166,8 +166,8 @@ func TestDifficultyChangesDecisionsOnly(t *testing.T) {
 	if easy.brain.rules.think <= hard.brain.rules.think {
 		t.Fatal("reaction timing")
 	}
-	hardScore, _, _ := hard.positionValue(Cell{2, 3})
-	easyScore, _, _ := easy.positionValue(Cell{2, 3})
+	hardScore, _, _ := hard.positionValue(Cell{2, 3}, epoch)
+	easyScore, _, _ := easy.positionValue(Cell{2, 3}, epoch)
 	if hardScore <= easyScore {
 		t.Fatal("pickup priority")
 	}

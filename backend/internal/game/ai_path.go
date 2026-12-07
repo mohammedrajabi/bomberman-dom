@@ -29,16 +29,6 @@ func (g *Game) danger(now time.Time, hypothetical *Bomb) dangerGrid {
 			}
 		}
 	}
-	// Tiles about to be walled over stay dangerous for good.
-	if g.clock != nil {
-		limit := now.Add(closingMargin).UnixMilli()
-		for _, closing := range g.clock.Closing[g.nextClosing:] {
-			if closing.At > limit {
-				break
-			}
-			grid.mark(closing.Cell, now.UnixMilli(), math.MaxInt64)
-		}
-	}
 	// Reuse the engine's blast geometry, including first struck blocks and bombs.
 	windows := make([]threat, len(world.bombs))
 	var bombIndex [Rows * Columns]int // index + 1, zero means empty
@@ -87,6 +77,20 @@ func (g *Game) danger(now time.Time, hypothetical *Bomb) dangerGrid {
 			grid.mark(c, windows[i].begin, end)
 		}
 	}
+	// Tiles about to be walled over stay dangerous for good. Looking a whole
+	// bomb cycle ahead keeps the bot from escaping to a tile that closes
+	// before its blast clears; the tile stays walkable until margin before.
+	// They are marked after the bombs: a closing wall removes a bomb instead
+	// of setting it off.
+	if g.clock != nil {
+		limit := now.Add(closingMargin + g.Config.Fuse + g.Config.FlameDuration).UnixMilli()
+		for _, closing := range g.clock.Closing[g.nextClosing:] {
+			if closing.At > limit {
+				break
+			}
+			grid.mark(closing.Cell, max(now.UnixMilli(), closing.At-closingMargin.Milliseconds()), math.MaxInt64)
+		}
+	}
 	return grid
 }
 
@@ -95,14 +99,18 @@ func (g *Game) planBot(now time.Time, h dangerGrid, canBomb bool) (Cell, string)
 	b := g.brain
 	p := b.player
 	start := tileOf(p)
-	escape := h[start.Y*Columns+start.X].end > now.UnixMilli()
+	escape := false
+	for _, c := range covered(p) {
+		escape = escape || h[c.Y*Columns+c.X].end > now.UnixMilli()
+	}
 	type node struct {
 		c, first Cell
 		steps    int
+		dist     float64 // Tiles the body travels to this center.
 	}
 	var queue [Rows * Columns]node
 	var seen [Rows * Columns]bool
-	queue[0] = node{start, start, 0}
+	queue[0] = node{start, start, 0, offCenter(p)}
 	seen[start.Y*Columns+start.X] = true
 	best, score, action := start, -100000, "wait"
 	for head, tail := 0, 1; head < tail; head++ {
@@ -112,7 +120,7 @@ func (g *Game) planBot(now time.Time, h dangerGrid, canBomb bool) (Cell, string)
 			return n.first, "escape"
 		}
 		if !escape && danger.end == 0 {
-			value, fire, attack := g.positionValue(n.c)
+			value, fire, attack := g.positionValue(n.c, now)
 			value -= n.steps
 			if n.steps == 0 {
 				if canBomb && attack {
@@ -130,7 +138,7 @@ func (g *Game) planBot(now time.Time, h dangerGrid, canBomb bool) (Cell, string)
 				}
 			}
 		}
-		for _, d := range blastDirections {
+		for _, d := range b.order(p) {
 			c := Cell{n.c.X + d.X, n.c.Y + d.Y}
 			if g.solidFor(p, c.X, c.Y) {
 				// Plan a push only as the next physical move. Recheck the new
@@ -144,7 +152,8 @@ func (g *Game) planBot(now time.Time, h dangerGrid, canBomb bool) (Cell, string)
 			if seen[idx] {
 				continue
 			}
-			arrival := now.UnixMilli() + int64(float64(n.steps+1)*1000/p.Speed)
+			dist := travel(p, n.steps, n.dist, c)
+			arrival := now.UnixMilli() + int64(dist*1000/p.Speed)
 			next := h[idx]
 			if next.end > arrival && next.begin <= arrival+b.rules.margin {
 				continue
@@ -161,22 +170,139 @@ func (g *Game) planBot(now time.Time, h dangerGrid, canBomb bool) (Cell, string)
 				first = c
 			}
 			seen[idx] = true
-			queue[tail] = node{c, first, n.steps + 1}
+			queue[tail] = node{c, first, n.steps + 1, dist}
 			tail++
 		}
 	}
 	return best, action
 }
 
-// Score reachable positions by distance, pickups and the current blast geometry.
-func (g *Game) positionValue(c Cell) (value int, fire, attack bool) {
-	nearest := Rows + Columns
-	for _, p := range g.players {
-		if !p.AI && !p.Eliminated {
-			nearest = min(nearest, distance(c, tileOf(p)))
+// order explores the current heading first, so equal routes keep going
+// forward instead of flipping direction between thinks.
+func (b *botBrain) order(p *Player) [4]Cell {
+	dirs := blastDirections
+	for i, name := range [...]string{"up", "down", "left", "right"} {
+		if name == p.InputDirection {
+			dirs[0], dirs[i] = dirs[i], dirs[0]
 		}
 	}
-	value = -3 * nearest
+	return dirs
+}
+
+// travel is the path length to c's center. The first move is measured from
+// the body itself: part-way along an edge, the way ahead is shorter than a
+// tile and the way back longer.
+func travel(p *Player, steps int, dist float64, c Cell) float64 {
+	if steps == 0 {
+		return math.Abs(float64(c.X)+.5-p.X) + math.Abs(float64(c.Y)+.5-p.Y)
+	}
+	return dist + 1
+}
+
+// canEscape reports whether p could still reach a safe tile through h when it
+// starts moving react late: a bomb that leaves no escape is a sure kill. The
+// new bomb is not on the board yet, but blocks p like any other bomb.
+func (g *Game) canEscape(p *Player, h dangerGrid, now time.Time, react time.Duration, bomb Cell) bool {
+	start := tileOf(p)
+	type node struct {
+		c     Cell
+		steps int
+		dist  float64
+	}
+	var queue [Rows * Columns]node
+	var seen [Rows * Columns]bool
+	queue[0] = node{start, 0, offCenter(p)}
+	seen[start.Y*Columns+start.X] = true
+	for head, tail := 0, 1; head < tail; head++ {
+		n := queue[head]
+		here := h[n.c.Y*Columns+n.c.X]
+		if here.end == 0 {
+			return true
+		}
+		for _, d := range blastDirections {
+			c := Cell{n.c.X + d.X, n.c.Y + d.Y}
+			idx := c.Y*Columns + c.X
+			if seen[idx] || c == bomb || g.solidFor(p, c.X, c.Y) {
+				continue
+			}
+			dist := travel(p, n.steps, n.dist, c)
+			arrival := now.Add(react).UnixMilli() + int64(dist*1000/p.Speed)
+			next := h[idx]
+			// Blocked if the tile burns on arrival, or the body is still
+			// leaving a tile that burns.
+			if next.end > arrival && next.begin <= arrival || n.steps > 0 && here.end >= arrival && here.begin <= arrival {
+				continue
+			}
+			seen[idx] = true
+			queue[tail] = node{c, n.steps + 1, dist}
+			tail++
+		}
+	}
+	return false
+}
+
+// huntMap is the route cost from every tile to the nearest rival. Blocks cost
+// extra (they must be bombed first) instead of hiding the rival behind them,
+// so the bot follows real routes and blasts through what is in the way.
+func (g *Game) huntMap() *[Rows * Columns]int {
+	const unreached = 1 << 20
+	var cost [Rows * Columns]int
+	var done [Rows * Columns]bool
+	for i := range cost {
+		cost[i] = unreached
+	}
+	for _, p := range g.players {
+		if !p.AI && !p.Eliminated && !p.Respawning {
+			c := tileOf(p)
+			cost[c.Y*Columns+c.X] = 0
+		}
+	}
+	bot := g.brain.player
+	for {
+		at := -1
+		for i := range cost {
+			if !done[i] && cost[i] < unreached && (at < 0 || cost[i] < cost[at]) {
+				at = i
+			}
+		}
+		if at < 0 {
+			return &cost
+		}
+		done[at] = true
+		for _, d := range blastDirections {
+			x, y := at%Columns+d.X, at/Columns+d.Y
+			if x < 0 || y < 0 || x >= Columns || y >= Rows {
+				continue
+			}
+			step := 1
+			switch tile := g.Arena.Tiles[y*Columns+x]; {
+			case tile == Wall:
+				continue
+			case tile == Block && !bot.BlockPass:
+				step = 4
+			case g.bombAt(Cell{x, y}) != nil:
+				step = 2
+			}
+			if next := cost[at] + step; next < cost[y*Columns+x] {
+				cost[y*Columns+x] = next
+			}
+		}
+	}
+}
+
+// Score reachable positions by distance, pickups and the current blast geometry.
+func (g *Game) positionValue(c Cell, now time.Time) (value int, fire, attack bool) {
+	gap := Rows + Columns
+	if hunt := g.brain.hunt; hunt != nil {
+		gap = min(gap, hunt[c.Y*Columns+c.X])
+	} else {
+		for _, p := range g.players {
+			if !p.AI && !p.Eliminated {
+				gap = min(gap, distance(c, tileOf(p)))
+			}
+		}
+	}
+	value = -3 * gap
 	for _, item := range g.items {
 		if item.Cell == c {
 			value += g.brain.rules.pickupBonus
@@ -193,13 +319,25 @@ func (g *Game) positionValue(c Cell) (value int, fire, attack bool) {
 		}
 	}
 	for _, p := range g.players {
-		if p.AI || p.Eliminated {
+		if p.AI || p.Eliminated || p.Respawning {
 			continue
 		}
-		dx, dy := int(p.X)-c.X, int(p.Y)-c.Y
-		if dx == 0 && dy >= -reach[0] && dy <= reach[1] || dy == 0 && dx >= -reach[2] && dx <= reach[3] {
+		at := tileOf(p)
+		dx, dy := at.X-c.X, at.Y-c.Y
+		inLine := dx == 0 && dy >= -reach[0] && dy <= reach[1] || dy == 0 && dx >= -reach[2] && dx <= reach[3]
+		if inLine {
 			fire, attack = true, true
 			value += 12
+		}
+		// Hard also looks for cut-off bombs: out of line, but sealing the
+		// only way out of a blast the rival is already fleeing.
+		if g.brain.rules.trap && (inLine || distance(c, at) <= g.brain.player.FlameRange+2) {
+			bot := g.brain.player
+			test := Bomb{Cell: c, Range: bot.FlameRange, OwnerID: bot.ID, ExplodeAt: now.Add(g.Config.Fuse).UnixMilli()}
+			if !g.canEscape(p, g.danger(now, &test), now, g.brain.rules.react, c) {
+				fire, attack = true, true
+				value += 60
+			}
 		}
 	}
 	if fire {
