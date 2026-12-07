@@ -61,13 +61,13 @@ func TestLobbyOverWebSocket(t *testing.T) {
 	sendEvent(t, b, "session.join", map[string]string{"nickname": "Bob", "skinId": "blue"})
 	readEvent(t, b, "session.accepted")
 	readEvent(t, b, "lobby.state")
-	sendEvent(t, b, "lobby.map_select", map[string]string{"mapId": "forest"})
+	sendEvent(t, b, "lobby.map_select", map[string]string{"mapId": "frost"})
 	if !strings.Contains(string(readEvent(t, b, "server.error")), "not_leader") {
 		t.Fatal("non-leader changed map")
 	}
-	sendEvent(t, a, "lobby.map_select", map[string]string{"mapId": "forest"})
+	sendEvent(t, a, "lobby.map_select", map[string]string{"mapId": "frost"})
 	_ = json.Unmarshal(readEvent(t, b, "lobby.state"), &state)
-	if state.MapID != "forest" {
+	if state.MapID != "frost" {
 		t.Fatal("leader map selection not broadcast")
 	}
 	sendEvent(t, a, "chat.send", map[string]string{"text": "<img src=x onerror=alert(1)>", "nickname": "Forged"})

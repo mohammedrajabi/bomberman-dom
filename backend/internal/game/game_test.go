@@ -19,7 +19,7 @@ func roster(n int) []Identity {
 }
 
 func openGame() *Game {
-	g := New("match", "classic", roster(2), epoch, 1)
+	g := New("match", "starlight", roster(2), epoch, 1)
 	for y := 1; y < Rows-1; y++ {
 		for x := 1; x < Columns-1; x++ {
 			g.Arena.Tiles[y*Columns+x] = Empty
@@ -105,7 +105,7 @@ func TestMapGeneration(t *testing.T) {
 
 func TestSpawnAssignmentsAndThemes(t *testing.T) {
 	for n := 2; n <= 4; n++ {
-		g := New("match", "classic", roster(n), epoch, 2)
+		g := New("match", "starlight", roster(n), epoch, 2)
 		positions := make(map[Point]bool)
 		for i, p := range g.Snapshot().Players {
 			point := Point{p.X, p.Y}
@@ -115,10 +115,10 @@ func TestSpawnAssignmentsAndThemes(t *testing.T) {
 			positions[point] = true
 		}
 	}
-	classic := New("m", "classic", roster(2), epoch, 3)
-	for _, theme := range []string{"forest", "desert"} {
+	starlight := New("m", "starlight", roster(2), epoch, 3)
+	for _, theme := range []string{"frost", "candy"} {
 		other := New("m", theme, roster(2), epoch, 3)
-		if !reflect.DeepEqual(classic.Arena, other.Arena) {
+		if !reflect.DeepEqual(starlight.Arena, other.Arena) {
 			t.Fatal("theme altered collision layout")
 		}
 	}

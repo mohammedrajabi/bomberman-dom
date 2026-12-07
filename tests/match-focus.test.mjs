@@ -36,7 +36,7 @@ test("entering a match moves focus to the arena unless settings are open", async
   runInNewContext(source.replace(/^import .*;\r?\n/gm, "").replace("export function", "function") +
     "\nglobalThis.screen = gameScreen({send(){},onLeave(){}});", runtime);
   const screen = runtime.screen;
-  const match = id => ({ id, matchId: id, mapId: "classic", stateSequence: 1, tick: 1, serverTime: 0,
+  const match = id => ({ id, matchId: id, mapId: "starlight", stateSequence: 1, tick: 1, serverTime: 0,
     mapRevision: 0, status: "playing", activePlayers: 2, arena: { columns: 15, rows: 13, tiles: Array(195).fill("empty") },
     players: [{ id: "self", nickname: "P", skinId: "red", x: 1.5, y: 1.5, lives: 3, connected: true, speed: 3,
       direction: "down", inputDirection: "down", inputMoving: false, processedSequence: 0 }] });

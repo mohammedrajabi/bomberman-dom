@@ -59,7 +59,7 @@ Server → client, initial game or session resume:
 game.started.payload = {
   id,                       // Match ID, preserving M1's field
   matchId,                  // Same ID, also used by snapshots
-  mapId,                    // classic | forest | desert
+  mapId,                    // starlight | frost | candy
   startedAt,                // Original match start time
   arena: {columns: 15, rows: 13, tiles: ["wall", ...]},
   tick,

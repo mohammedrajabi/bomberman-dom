@@ -52,7 +52,7 @@ All messages use `{ "type": "event.name", "payload": {} }`. Times are Unix milli
 | `server.error` | `{code, message}` — rejected action or malformed message |
 | `server.pong` | `{}` |
 
-Public player records contain `{id, nickname, skinId, connected}`. `playerCount` includes reserved disconnected slots; `connectedCount` controls matchmaking. Status is `waiting`, `countdown`, or `started`. Skin IDs: `red`, `blue`, `green`, `yellow`, `purple`, `pink`. Map IDs: `classic`, `forest`, `desert`.
+Public player records contain `{id, nickname, skinId, connected}`. `playerCount` includes reserved disconnected slots; `connectedCount` controls matchmaking. Status is `waiting`, `countdown`, or `started`. Skin IDs: `red`, `blue`, `green`, `yellow`, `purple`, `pink`. Map IDs: `starlight`, `frost`, `candy`.
 
 Nicknames are trimmed, 2–16 Unicode code points, compared case-insensitively with Go `strings.EqualFold`, and reject control characters. Skin and nickname conflicts include disconnected reservations. Maximum capacity is four. Chat trims whitespace, accepts 1–300 Unicode code points, allows one accepted message per player per 750 ms, and keeps the latest 50 messages. Renaming does not reset the rate limit or rewrite historical messages. Only registered players receive chat; observers receive public lobby state.
 

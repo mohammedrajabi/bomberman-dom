@@ -41,7 +41,7 @@ test("game screen resumes held movement through prediction after immediate and d
     inputMoving: false, sequence: 0, processedSequence: 0, eliminated: false };
   function snapshot(changes = {}) {
     now += 50;
-    return { id: "match", matchId: "match", mapId: "classic", stateSequence: ++order, tick: order,
+    return { id: "match", matchId: "match", mapId: "starlight", stateSequence: ++order, tick: order,
       serverTime: now, mapRevision: 0, status: "playing", activePlayers: 2,
       arena: { columns: 15, rows: 13, tiles: Array(195).fill("empty") },
       players: [{ ...player, ...changes }] };

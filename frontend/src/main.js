@@ -22,7 +22,7 @@ let latest = {
   playerCount: 0,
   connectedCount: 0,
   leaderId: "",
-  mapId: "classic",
+  mapId: "starlight",
   status: "waiting",
   serverTime: Date.now(),
   waitingDeadline: 0,
@@ -187,7 +187,8 @@ function gesture() { void audio.unlock(); }
 window.addEventListener("pointerdown", gesture, true);
 window.addEventListener("keydown", gesture, true);
 document.addEventListener("click", e => {
-  if (e.target.closest?.("button:not(:disabled)")) audio.play("select");
+  // Skin cards play their own announcer voice instead of the click blip.
+  if (e.target.closest?.("button:not(:disabled):not(.skin-card)")) audio.play("select");
 });
 function visibility() {
   audio.pause(document.hidden);

@@ -123,12 +123,12 @@ func TestProfileAndLeadership(t *testing.T) {
 	checkCode(t, a, "server.error", "nickname_taken")
 	command(m, a, "profile.update", map[string]string{"nickname": "Valid", "skinId": "blue"}, epoch)
 	checkCode(t, a, "server.error", "skin_taken")
-	command(m, b, "lobby.map_select", map[string]string{"mapId": "forest"}, epoch)
+	command(m, b, "lobby.map_select", map[string]string{"mapId": "frost"}, epoch)
 	checkCode(t, b, "server.error", "not_leader")
 	command(m, a, "lobby.map_select", map[string]string{"mapId": "space"}, epoch)
 	checkCode(t, a, "server.error", "invalid_map")
-	command(m, a, "lobby.map_select", map[string]string{"mapId": "desert"}, epoch)
-	if stateOf(m, epoch).MapID != "desert" {
+	command(m, a, "lobby.map_select", map[string]string{"mapId": "candy"}, epoch)
+	if stateOf(m, epoch).MapID != "candy" {
 		t.Fatal("map not synchronized")
 	}
 	command(m, a, "session.leave", map[string]any{}, epoch)
@@ -302,25 +302,25 @@ func TestFrozenRosterAndEmptyReset(t *testing.T) {
 	for i := range 4 {
 		peers = append(peers, join(m, i, epoch))
 	}
-	command(m, peers[0], "lobby.map_select", map[string]string{"mapId": "forest"}, epoch)
+	command(m, peers[0], "lobby.map_select", map[string]string{"mapId": "frost"}, epoch)
 	m.Tick(epoch.Add(10 * time.Second))
 	frozen := stateOf(m, epoch).Match
-	if frozen == nil || len(frozen.Players) != 4 || frozen.MapID != "forest" {
+	if frozen == nil || len(frozen.Players) != 4 || frozen.MapID != "frost" {
 		t.Fatal("match not frozen")
 	}
 	command(m, peers[0], "profile.update", map[string]string{"nickname": "Changed", "skinId": "pink"}, epoch.Add(11*time.Second))
 	checkCode(t, peers[0], "server.error", "match_started")
-	command(m, peers[0], "lobby.map_select", map[string]string{"mapId": "desert"}, epoch.Add(11*time.Second))
+	command(m, peers[0], "lobby.map_select", map[string]string{"mapId": "candy"}, epoch.Add(11*time.Second))
 	checkCode(t, peers[0], "server.error", "match_started")
 	extra := join(m, 4, epoch.Add(11*time.Second))
 	checkCode(t, extra, "session.rejected", "match_started")
 	for _, p := range peers {
 		command(m, p, "session.leave", map[string]any{}, epoch.Add(12*time.Second))
 	}
-	if frozen.MapID != "forest" || frozen.Players[0].Nickname != "Player0" || len(frozen.Players) != 4 {
+	if frozen.MapID != "frost" || frozen.Players[0].Nickname != "Player0" || len(frozen.Players) != 4 {
 		t.Fatal("frozen roster mutated")
 	}
-	if state := stateOf(m, epoch); state.PlayerCount != 0 || state.Match != nil || state.MapID != "classic" {
+	if state := stateOf(m, epoch); state.PlayerCount != 0 || state.Match != nil || state.MapID != "starlight" {
 		t.Fatalf("empty lobby not reset %+v", state)
 	}
 	join(m, 0, epoch.Add(50*time.Second))

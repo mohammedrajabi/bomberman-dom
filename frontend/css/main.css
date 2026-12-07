@@ -407,16 +407,16 @@ summary {
   background-position: center;
 }
 
-.map-preview[data-theme="classic"] {
-  background-image: url('/assets/maps/classic.svg');
+.map-preview[data-theme="starlight"] {
+  background-image: url('/assets/maps/starlight.svg');
 }
 
-.map-preview[data-theme="forest"] {
-  background-image: url('/assets/maps/forest.svg');
+.map-preview[data-theme="frost"] {
+  background-image: url('/assets/maps/frost.svg');
 }
 
-.map-preview[data-theme="desert"] {
-  background-image: url('/assets/maps/desert.svg');
+.map-preview[data-theme="candy"] {
+  background-image: url('/assets/maps/candy.svg');
 }
 
 .map-choices {

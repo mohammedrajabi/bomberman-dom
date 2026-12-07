@@ -11,7 +11,7 @@ func aiFixture(n int, level string) *Game {
 	if n == 1 {
 		mode = "solo"
 	}
-	g := NewAIMatch("test", "classic", roster(n), epoch, 4, mode, level)
+	g := NewAIMatch("test", "starlight", roster(n), epoch, 4, mode, level)
 	for y := 1; y < Rows-1; y++ {
 		for x := 1; x < Columns-1; x++ {
 			g.Arena.Tiles[y*Columns+x] = Empty
@@ -141,7 +141,7 @@ func BenchmarkAIMatchStep(b *testing.B) {
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
 				if g.result != nil || i%600 == 0 {
-					g = NewAIMatch("bench", "forest", roster(n), now, int64(i), mode, "hard")
+					g = NewAIMatch("bench", "frost", roster(n), now, int64(i), mode, "hard")
 				}
 				now = now.Add(Step)
 				g.Advance(now)

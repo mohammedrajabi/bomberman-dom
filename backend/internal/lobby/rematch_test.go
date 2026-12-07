@@ -15,8 +15,8 @@ func endedLobby(t *testing.T) (*Manager, []*testPeer, time.Time) {
 	t.Helper()
 	m, peers, now := activeLobby(t)
 	quickCombat(m)
-	m.mapID = "forest"
-	m.game.MapID = "forest"
+	m.mapID = "frost"
+	m.game.MapID = "frost"
 	for i := 0; i < 3; i++ {
 		now = selfEliminate(t, m, peers[i], now)
 	}
@@ -77,7 +77,7 @@ func TestRematchVoteCountsAndReset(t *testing.T) {
 				state.CountdownDeadline != now.Add(CountdownPeriod).UnixMilli() || state.RematchDeadline != 0 {
 				t.Fatal("incorrect rematch roster/countdown", state)
 			}
-			if state.MapID != "forest" {
+			if state.MapID != "frost" {
 				t.Fatal("theme lost")
 			}
 			for i := votes; i < 4; i++ {

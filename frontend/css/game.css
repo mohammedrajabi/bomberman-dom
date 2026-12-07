@@ -145,31 +145,34 @@ body[data-playing="true"]::before {
   outline-color: #ffce63;
 }
 
-.game-arena[data-theme="classic"] {
-  --floor: #504a7c;
-  --edge: #9c95ce;
-  --wall: #8b87ac;
-  --wall-light: #bbb5d8;
-  --block: #b47b55;
-  --block-line: #6f483f;
+.game-arena[data-theme="starlight"] {
+  --floor: #2a1a5e;
+  --edge: #7b5cc9;
+  --block: #e07a6e;
+  --block-line: #a84a5c;
+  --floor-art: url("../assets/tiles/starlight-floor.svg");
+  --wall-art: url("../assets/tiles/starlight-wall.svg");
+  --block-art: url("../assets/tiles/starlight-block.svg");
 }
 
-.game-arena[data-theme="forest"] {
-  --floor: #24523b;
-  --edge: #a2c87b;
-  --wall: #5e8071;
-  --wall-light: #93bda0;
-  --block: #976a3f;
-  --block-line: #5a422e;
+.game-arena[data-theme="frost"] {
+  --floor: #cfe6f5;
+  --edge: #7fb8e0;
+  --block: #eaf5fc;
+  --block-line: #8fb3cf;
+  --floor-art: url("../assets/tiles/frost-floor.svg");
+  --wall-art: url("../assets/tiles/frost-wall.svg");
+  --block-art: url("../assets/tiles/frost-block.svg");
 }
 
-.game-arena[data-theme="desert"] {
-  --floor: #c39156;
-  --edge: #f6d195;
-  --wall: #bc916a;
-  --wall-light: #e6c392;
-  --block: #96604d;
-  --block-line: #613f3c;
+.game-arena[data-theme="candy"] {
+  --floor: #ffd6e7;
+  --edge: #ff8fbf;
+  --block: #ff8fbf;
+  --block-line: #b8507c;
+  --floor-art: url("../assets/tiles/candy-floor.svg");
+  --wall-art: url("../assets/tiles/candy-wall.svg");
+  --block-art: url("../assets/tiles/candy-block.svg");
 }
 
 /* The static floor gets its own compositing layer. Sharing one with bombs,
@@ -180,27 +183,17 @@ body[data-playing="true"]::before {
   grid-template-columns: repeat(15, var(--tile));
   grid-template-rows: repeat(13, var(--tile));
   will-change: transform;
-}
-
-.arena-tile {
-  background-color: var(--floor);
-  border: 1px solid #00000012;
+  /* One repeating 2x2-tile floor texture; floor tiles stay transparent. */
+  background: var(--floor-art) 0 0 / calc(var(--tile) * 2) calc(var(--tile) * 2) repeat var(--floor);
+  image-rendering: pixelated;
 }
 
 .tile-wall {
-  background: var(--wall);
-  border: calc(var(--tile) * .08) solid var(--wall-light);
-  border-bottom-color: #00000040;
-  border-right-color: #00000030;
-  box-shadow: inset 0 -3px #00000025;
+  background: var(--wall-art) center / 100% 100% no-repeat;
 }
 
 .tile-block {
-  background-color: var(--block);
-  background-image: linear-gradient(var(--block-line) 2px, transparent 2px), repeating-linear-gradient(90deg, transparent 0 46%, var(--block-line) 46% 53%, transparent 53% 100%);
-  background-size: 100% 50%, 100% 100%;
-  border: 2px solid #ffffff22;
-  border-bottom: 4px solid var(--block-line);
+  background: var(--block-art) center / 100% 100% no-repeat;
 }
 
 .arena-actors {

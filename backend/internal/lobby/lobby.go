@@ -95,7 +95,7 @@ type Manager struct {
 }
 
 func New() *Manager {
-	return &Manager{mode: "ffa", difficulty: "normal", watchers: make(map[Peer]bool), mapID: "classic", history: []ChatMessage{}, returned: make(map[string]bool)}
+	return &Manager{mode: "ffa", difficulty: "normal", watchers: make(map[Peer]bool), mapID: "starlight", history: []ChatMessage{}, returned: make(map[string]bool)}
 }
 
 // Helper function that sends an error response back to the client.
@@ -276,7 +276,7 @@ func (m *Manager) Handle(peer Peer, event string, raw json.RawMessage, now time.
 				failure(peer, "server.error", "not_leader", "Only the lobby leader can change the map.")
 				return
 			}
-			if payload.MapID != "classic" && payload.MapID != "forest" && payload.MapID != "desert" {
+			if payload.MapID != "starlight" && payload.MapID != "frost" && payload.MapID != "candy" {
 				failure(peer, "server.error", "invalid_map", "Choose Classic, Forest, or Desert.")
 				return
 			}
@@ -340,7 +340,7 @@ func (m *Manager) remove(target *member) {
 		m.game = nil
 		m.returned, m.resultAnnounced = make(map[string]bool), false
 		m.mode, m.difficulty = "ffa", "normal"
-		m.mapID, m.history = "classic", []ChatMessage{}
+		m.mapID, m.history = "starlight", []ChatMessage{}
 		m.rematchDeadline, m.rematching = time.Time{}, false
 	}
 }

@@ -18,7 +18,7 @@ func advancedPickupLobby(t *testing.T, kind string) (*Manager, []*testPeer, time
 	cfg.Fuse, cfg.FlameDuration = game.Step, game.Step
 	cfg.Powerups.DropChance = 1
 	cfg.Powerups.Weights = []game.DropWeight{{Type: kind, Weight: 1}}
-	m.game = game.NewWithConfig(m.match.ID, "classic", roster, start, 4, cfg)
+	m.game = game.NewWithConfig(m.match.ID, "starlight", roster, start, 4, cfg)
 	for i, tile := range m.game.Arena.Tiles {
 		if tile == game.Block {
 			m.game.Arena.Tiles[i] = game.Empty

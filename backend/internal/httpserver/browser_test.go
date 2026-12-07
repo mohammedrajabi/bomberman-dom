@@ -35,7 +35,7 @@ func pickupReplay(t *testing.T) []byte {
 		{ID: "red", SkinID: "red", Nickname: "Ember", Connected: true},
 		{ID: "blue", SkinID: "blue", Nickname: "Cobalt", Connected: true},
 	}
-	g := game.NewWithConfig("pickup", "classic", roster, now, 4, cfg)
+	g := game.NewWithConfig("pickup", "starlight", roster, now, 4, cfg)
 	for i, tile := range g.Arena.Tiles {
 		if tile == game.Block {
 			g.Arena.Tiles[i] = game.Empty

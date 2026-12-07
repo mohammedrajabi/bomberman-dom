@@ -20,7 +20,7 @@ func TestFourPlayerDropPickupAndResume(t *testing.T) {
 	cfg.Fuse = game.Step
 	cfg.FlameDuration = game.Step
 	cfg.Powerups.DropChance = 1
-	m.game = game.NewWithConfig(previous.ID, "classic", roster, start, 4, cfg)
+	m.game = game.NewWithConfig(previous.ID, "starlight", roster, start, 4, cfg)
 	for i := range m.game.Arena.Tiles {
 		if m.game.Arena.Tiles[i] == game.Block {
 			m.game.Arena.Tiles[i] = game.Empty

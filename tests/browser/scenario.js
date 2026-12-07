@@ -31,7 +31,7 @@ window.measure = async (scene) => {
   const state = {
     id: scene,
     matchId: scene,
-    mapId: "forest",
+    mapId: "frost",
     status: "playing",
     players,
     arena: { tiles, columns: 15, rows: 13 },

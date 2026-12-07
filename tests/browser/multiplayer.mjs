@@ -161,7 +161,7 @@ try {
         '].click();document.querySelector(".registration form").requestSubmit()',
     );
     await until(p, '!document.querySelector(".lobby-grid").hidden');
-    if (i === 0) { await button(p, "Forest"); await inspectSettings(p,"lobby"); }
+    if (i === 0) { await button(p, "Frost"); await inspectSettings(p,"lobby"); }
   }
   const [a, b, c, d] = pages;
   await a.evaluate(
@@ -195,7 +195,7 @@ try {
       await p.command("Page.bringToFront");
       await until(p, "qa.loops.size===1");
       assert.equal(await p.evaluate("qa.match.id"), match);
-      assert.equal(await p.evaluate("qa.match.mapId"), "forest");
+      assert.equal(await p.evaluate("qa.match.mapId"), "frost");
     }
     const self = await a.evaluate(
       'document.querySelector(".game-actor[data-self=true]").dataset.playerId',

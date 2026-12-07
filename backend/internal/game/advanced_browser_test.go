@@ -43,7 +43,7 @@ func (f *advancedFixture) state(c *websocket.Conn) {
 		}
 	}
 	f.send(c, "lobby.state", map[string]any{
-		"players": players, "mode": f.game.mode, "playerCount": len(players), "connectedCount": len(players), "leaderId": "0", "mapId": "classic",
+		"players": players, "mode": f.game.mode, "playerCount": len(players), "connectedCount": len(players), "leaderId": "0", "mapId": "starlight",
 		"status": "started", "serverTime": time.Now().UnixMilli(), "match": map[string]string{"id": f.game.ID},
 	})
 	f.send(c, "game.started", f.game.Started())
@@ -61,7 +61,7 @@ func (f *advancedFixture) phase(name string) {
 		// The pushed bomb must outlast the push, disconnect and resume checks.
 		cfg.Fuse = 15 * time.Second
 	}
-	g := NewWithConfig(fmt.Sprintf("advanced-%d", f.revision), "classic", roster(4), now, 4, cfg)
+	g := NewWithConfig(fmt.Sprintf("advanced-%d", f.revision), "starlight", roster(4), now, 4, cfg)
 	for i, p := range g.players {
 		p.SkinID = []string{"red", "blue", "green", "yellow"}[i]
 	}

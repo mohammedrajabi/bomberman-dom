@@ -33,8 +33,10 @@ export function multiplayerScreen({
     .class("feedback")
     .attr("role", "status")
     .bindText(feedback);
+  const announce = (skinId) => void audio.voice(skinId);
   const join = profileForm({
     onSubmit: (profile) => send("session.join", profile),
+    onSkin: announce,
   });
   const joinNotice = element("p").class("muted").attr("role", "status");
   const registration = element("section")
@@ -52,6 +54,7 @@ export function multiplayerScreen({
   const edit = profileForm({
     editing: true,
     onSubmit: (profile) => send("profile.update", profile),
+    onSkin: announce,
   });
   const editor = element("details")
     .class("profile-editor")
@@ -74,7 +77,7 @@ export function multiplayerScreen({
   const waiting = element("p").class("muted").bindText(waitingText);
   const preview = element("div").class("map-preview").attr("role", "img");
   const mapName = element("h3");
-  const maps = ["classic", "forest", "desert"].map((mapId) => ({
+  const maps = ["starlight", "frost", "candy"].map((mapId) => ({
     mapId,
     button: element("button")
       .attr("type", "button")

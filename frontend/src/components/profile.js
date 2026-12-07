@@ -3,7 +3,7 @@ import { skinPicker } from "./characters.js";
 
 const storageKey = "bomberman.profile";
 
-export function profileForm({ editing = false, onSubmit }) {
+export function profileForm({ editing = false, onSubmit, onSkin = () => {} }) {
   const inputId = editing ? "profile-nickname" : "join-nickname";
   const nickname = element("input")
     .attr("id", inputId)
@@ -11,7 +11,7 @@ export function profileForm({ editing = false, onSubmit }) {
     .attr("placeholder", "Your arcade alias")
     .attr("autocomplete", "off")
     .attr("required", true);
-  const picker = skinPicker(() => {});
+  const picker = skinPicker(onSkin);
   if (!editing) {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));

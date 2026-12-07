@@ -28,7 +28,7 @@ try {
     window.game=gameScreen({send:()=>true,onLeave(){}});
     document.querySelector('main').append(game.root.node);
     game.sidebar.child(chatPanel(()=>{}).root);
-    window.state={id:'one',matchId:'one',mapId:'forest',serverTime:100,tick:0,stateSequence:0,eventSequence:0,
+    window.state={id:'one',matchId:'one',mapId:'frost',serverTime:100,tick:0,stateSequence:0,eventSequence:0,
       status:'playing',activePlayers:4,maxLives:5,arena:{tiles:Array(195).fill('empty'),columns:15,rows:13},
       players:['red','blue','green','yellow'].map((skinId,i)=>({id:String(i),nickname:'Player '+i,skinId,x:1.5+i*2,y:1.5,
       connected:true,lives:3,speed:3,bombCapacity:1,flameRange:2,direction:'down',processedSequence:0})),

@@ -16,7 +16,7 @@ const players=["red","blue","green","yellow"].map((skinId,i)=>({
 }));
 const kinds=["bomb","flame","speed"];
 const items=Array.from({length:18},(_,i)=>({id:"item"+i,type:kinds[i%3],x:1+i%12,y:4+Math.floor(i/12)}));
-const state={id:"test",matchId:"test",mapId:"classic",tick:0,stateSequence:0,eventSequence:0,serverTime:1000,
+const state={id:"test",matchId:"test",mapId:"starlight",tick:0,stateSequence:0,eventSequence:0,serverTime:1000,
  status:"playing",activePlayers:4,players,arena:{rows:13,columns:15,tiles:cells},upgradeLimits:{bomb:5,flame:6,speed:5},
  powerups:items,bombs:[],flames:[],destroyedBlocks:[],mapRevision:0};
 screen.start(state,"0"); screen.setActive(true,true);
