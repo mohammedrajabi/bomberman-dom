@@ -38,8 +38,8 @@ export const tutorialScript = {
   sudden: { goal: "Stay in the middle while the walls fall.", pages: [
     page("tut-sudden", "Stay in the middle! The flashing tiles show where the walls will fall."),
   ] },
-  victory: { goal: "Defeat the training dummy.", pages: [
-    page("tut-victory", "Your final test. Only the last warrior standing wins. Defeat my training dummy!"),
+  victory: { goal: "Defeat the Target.", pages: [
+    page("tut-victory", "Your final test. Only the last warrior standing wins. Strike down the Target!"),
   ] },
   complete: { pages: [
     page("tut-complete", "Wonderful! You have learned everything I can teach. Go now, the arena awaits you."),

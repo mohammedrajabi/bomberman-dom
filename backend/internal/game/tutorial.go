@@ -93,7 +93,7 @@ func NewTutorial(id string, learner Identity, stage string, now time.Time) *Game
 	if !ok {
 		panic("unknown tutorial stage " + stage)
 	}
-	dummy := Identity{ID: id + "/dummy", Nickname: "Dummy", SkinID: "relay", Connected: true}
+	dummy := Identity{ID: id + "/dummy", Nickname: "Target", SkinID: "relay", Connected: true}
 	g := New(id, "starlight", []Identity{learner, dummy}, now, 0)
 	g.mode, g.training, g.clock = "tutorial", true, nil
 	g.Arena = Arena{Columns: Columns, Rows: Rows, Tiles: make([]Tile, Columns*Rows)}

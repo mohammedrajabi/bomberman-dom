@@ -19,7 +19,7 @@
   "tut-sudden-intro-1": { "text": "Every match lasts two and a half minutes. Patience is good, but time is not your friend.", "style": "mentor", "rate": 1 },
   "tut-sudden-intro-2": { "text": "When one minute remains, sudden death begins. The walls close in from the edges. Watch closely!", "style": "mentor", "rate": 1 },
   "tut-sudden": { "text": "Stay in the middle! The flashing tiles show where the walls will fall.", "style": "mentor", "rate": 1 },
-  "tut-victory": { "text": "Your final test. Only the last warrior standing wins. Defeat my training dummy!", "style": "mentor", "rate": 1 },
+  "tut-victory": { "text": "Your final test. Only the last warrior standing wins. Strike down the Target!", "style": "mentor", "rate": 1 },
   "tut-complete": { "text": "Wonderful! You have learned everything I can teach. Go now, the arena awaits you.", "style": "mentor", "rate": 1 },
   "tut-up-bomb": { "text": "Bomb Up! Now you can carry one more bomb.", "style": "mentor", "rate": 1 },
   "tut-up-flame": { "text": "Flame Up! Your fire reaches one tile further.", "style": "mentor", "rate": 1 },
