@@ -32,3 +32,22 @@ test("blast warnings toggle without adding boxes or changing layout", async () =
 test("gameplay styles avoid :has(), which arena DOM changes re-check", async () => {
   for (const name of ["game.css", "combat.css"]) assert.doesNotMatch(await css(name), /:has\(/, name);
 });
+
+test("each map theme has its own blast warning design", async () => {
+  const [game, combat] = await Promise.all([css("game.css"), css("combat.css")]);
+  const themes = [...game.matchAll(/\.game-arena\[data-theme="([a-z]+)"\]\s*\{([^}]*)\}/g)];
+  assert.ok(themes.length >= 3, "map themes");
+  const seen = new Set();
+  for (const [, theme, body] of themes) {
+    const art = body.match(/--warn-art:\s*url\("([^"]+)"\)/)?.[1];
+    assert.equal(art, `../assets/tiles/${theme}-warning.svg`, theme);
+    await readFile(new URL(`../frontend/css/${art}`, import.meta.url));
+    const look = ["--warn-line", "--warn-style", "--warn-fill"].map((name) => body.match(new RegExp(`${name}:\s*([^;]+);`))?.[1]);
+    assert.ok(look.every(Boolean), `${theme} warning colors`);
+    seen.add(look.join("|"));
+  }
+  assert.equal(seen.size, themes.length, "themes share a warning look");
+  // The first block a blast strikes keeps its art under the overlay.
+  const block = combat.match(/\.tile-block\.blast-warning\s*\{([^}]*)\}/)?.[1] ?? "";
+  assert.match(block, /var\(--warn-art[^)]*\)[^;]*,[^;]*var\(--block-art\)/);
+});

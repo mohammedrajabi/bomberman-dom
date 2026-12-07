@@ -283,6 +283,10 @@ body[data-playing="true"]::before {
   --floor-art: url("../assets/tiles/starlight-floor.svg");
   --wall-art: url("../assets/tiles/starlight-wall.svg");
   --block-art: url("../assets/tiles/starlight-block.svg");
+  --warn-art: url("../assets/tiles/starlight-warning.svg");
+  --warn-line: #ff5d8f;
+  --warn-style: dotted;
+  --warn-fill: rgb(255 93 143 / 16%);
 }
 
 .game-arena[data-theme="frost"] {
@@ -293,6 +297,10 @@ body[data-playing="true"]::before {
   --floor-art: url("../assets/tiles/frost-floor.svg");
   --wall-art: url("../assets/tiles/frost-wall.svg");
   --block-art: url("../assets/tiles/frost-block.svg");
+  --warn-art: url("../assets/tiles/frost-warning.svg");
+  --warn-line: #2f8fe0;
+  --warn-style: solid;
+  --warn-fill: rgb(47 143 224 / 28%);
 }
 
 .game-arena[data-theme="candy"] {
@@ -303,6 +311,10 @@ body[data-playing="true"]::before {
   --floor-art: url("../assets/tiles/candy-floor.svg");
   --wall-art: url("../assets/tiles/candy-wall.svg");
   --block-art: url("../assets/tiles/candy-block.svg");
+  --warn-art: url("../assets/tiles/candy-warning.svg");
+  --warn-line: #e0245e;
+  --warn-style: dashed;
+  --warn-fill: rgb(224 36 94 / 14%);
 }
 
 /* The static floor gets its own compositing layer. Sharing one with bombs,
