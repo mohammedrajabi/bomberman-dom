@@ -40,6 +40,9 @@ func (g *Game) damagePlayers(now time.Time) {
 			continue
 		}
 		p.Lives--
+		if p.Lives <= 0 && g.training && !p.AI {
+			p.Lives = g.Config.Lives // The tutorial refills lives instead of ending the lesson.
+		}
 		p.LifeSequence++
 		p.InvincibleUntil = now.Add(g.Config.Invincibility).UnixMilli()
 		g.emit("player.damaged", struct {
@@ -48,13 +51,7 @@ func (g *Game) damagePlayers(now time.Time) {
 			InvincibleUntil int64  `json:"invincibleUntil"`
 		}{p.ID, p.Lives, p.InvincibleUntil}, now)
 		if p.Lives > 0 {
-			p.Respawning = true
-			p.pending = nil
-			p.Held, p.inputMoving, p.Moving = false, false, false
-			p.Direction, p.InputDirection, p.TravelDirection = "down", "down", ""
-			p.ProcessedSequence = p.Sequence
-			p.InputReceivedAt = 0
-			g.tryRespawn(p, now)
+			g.startRespawn(p, now)
 		} else {
 			g.eliminate(p, "explosion", now)
 			if owner := g.find(source.OwnerID); owner != nil && owner != p {
@@ -62,6 +59,17 @@ func (g *Game) damagePlayers(now time.Time) {
 			}
 		}
 	}
+}
+
+// startRespawn clears a hit player's input and moves them to the nearest safe tile.
+func (g *Game) startRespawn(p *Player, now time.Time) {
+	p.Respawning = true
+	p.pending = nil
+	p.Held, p.inputMoving, p.Moving = false, false, false
+	p.Direction, p.InputDirection, p.TravelDirection = "down", "down", ""
+	p.ProcessedSequence = p.Sequence
+	p.InputReceivedAt = 0
+	g.tryRespawn(p, now)
 }
 
 func (g *Game) eliminate(p *Player, reason string, now time.Time) {

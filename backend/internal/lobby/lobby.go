@@ -375,6 +375,13 @@ func (m *Manager) Tick(now time.Time) {
 	}
 }
 
+// Registered reports whether peer currently owns a lobby player.
+func (m *Manager) Registered(peer Peer) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.find(peer) != nil
+}
+
 // advance removes expired players, manages the lobby countdown,
 // starts the match when conditions are met, and reports state changes.
 func (m *Manager) advance(now time.Time) bool {

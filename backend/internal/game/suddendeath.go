@@ -141,7 +141,17 @@ func (g *Game) collapse(now time.Time) {
 		g.items = items
 		for _, p := range g.players {
 			if !p.Eliminated && !p.Respawning && !p.PermanentlyDisconnected && intersects(p, c) {
-				g.eliminate(p, "crushed", now)
+				if g.training && !p.AI {
+					p.LifeSequence++ // Crushed learners restart nearby; the lesson goes on.
+					g.emit("player.damaged", struct {
+						PlayerID        string `json:"playerId"`
+						RemainingLives  int    `json:"remainingLives"`
+						InvincibleUntil int64  `json:"invincibleUntil"`
+					}{p.ID, p.Lives, p.InvincibleUntil}, now)
+					g.startRespawn(p, now)
+				} else {
+					g.eliminate(p, "crushed", now)
+				}
 			}
 		}
 	}

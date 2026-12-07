@@ -10,6 +10,7 @@ import (
 
 	"bomberman-dom/backend/internal/game"
 	"bomberman-dom/backend/internal/lobby"
+	"bomberman-dom/backend/internal/tutorial"
 
 	"github.com/gorilla/websocket"
 )
@@ -27,6 +28,7 @@ type Handler struct {
 	closing  bool                         // Tracks whether the WebSocket handler is shutting down.
 	wg       sync.WaitGroup               // A WaitGroup allows the program to wait until tracked goroutines finish their execution.
 	lobby    *lobby.Manager
+	training *tutorial.Manager // Private tutorial sessions, one per connection.
 	stop     chan struct{}
 	stopOnce sync.Once // mechanism that guarantees a particular operation executes only once
 }
@@ -35,7 +37,7 @@ type Handler struct {
 func NewHandler(logger *slog.Logger) *Handler {
 	// You might notice that mu, closing, and wg are not initialized explicitly.
 	// That's because Go automatically assigns their zero values.
-	h := &Handler{logger: logger, clients: make(map[*websocket.Conn]struct{}), lobby: lobby.New(), stop: make(chan struct{})}
+	h := &Handler{logger: logger, clients: make(map[*websocket.Conn]struct{}), lobby: lobby.New(), training: tutorial.New(), stop: make(chan struct{})}
 	h.wg.Add(1)
 
 	// One clock advances both the lobby and active match at 20 Hz.
@@ -52,6 +54,7 @@ func NewHandler(logger *slog.Logger) *Handler {
 			select {
 			case now := <-ticker.C:
 				h.lobby.Tick(now)
+				h.training.Tick(now)
 			case <-h.stop:
 				return
 			}
@@ -95,6 +98,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		client.Close()
 		<-writerDone
 		h.lobby.Disconnect(client, time.Now())
+		h.training.End(client)
 		h.mu.Lock()
 		delete(h.clients, conn)
 		h.mu.Unlock()
@@ -138,7 +142,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			response = errorMessage("invalid_json", "Message must be valid JSON with a string type.")
 		case strings.TrimSpace(incoming.Type) == "" || !isObject(incoming.Payload):
 			response = errorMessage("invalid_message", "Message requires a nonempty type and an object payload.")
+		case incoming.Type == "tutorial.start" && h.lobby.Registered(client):
+			response = errorMessage("in_lobby", "Leave the lobby before starting the tutorial.")
 		case incoming.Type != "client.ping":
+			// A connection is either training or in the lobby, never both.
+			if h.training.Owns(client, incoming.Type) {
+				h.training.Handle(client, incoming.Type, incoming.Payload, time.Now())
+				continue
+			}
+			if incoming.Type == "session.join" || incoming.Type == "session.resume" {
+				h.training.End(client)
+			}
 			// Forwards valid non-ping messages to h.lobby.Handle().
 			h.lobby.Handle(client, incoming.Type, incoming.Payload, time.Now())
 			continue

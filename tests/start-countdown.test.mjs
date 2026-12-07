@@ -49,6 +49,12 @@ test("count-in shows 3, 2, 1 then GO and calls each step once", async () => {
   count.tick(1500);
   assert.equal(count.root.node.kids[0].node.content, "GO!");
   assert.equal(count.root.node.attrs["data-step"], "go");
+  // A match that starts unfrozen (a tutorial stage) never shows GO.
+  calls.length = 0;
+  count.start({ serverTime: 5000, startedAt: 5000 }, 0);
+  for (const now of [0, 16, 400, 1000]) count.tick(now);
+  assert.deepEqual(calls, []);
+  assert.equal(count.root.node.attrs.hidden, true);
   // A reconnect after play began shows nothing and calls nothing.
   calls.length = 0;
   count.start({ serverTime: 9000, startedAt: 4000 }, 0);

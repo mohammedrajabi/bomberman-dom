@@ -60,6 +60,7 @@ type Game struct {
 	clock         *MatchClock
 	nextClosing   int
 	suddenDeath   bool
+	training      bool // Tutorial: the human learner respawns instead of being eliminated.
 	mapRevision   uint64
 	nextEntity    uint64
 	eventSequence uint64

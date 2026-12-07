@@ -13,7 +13,7 @@ export const countStep = (left) =>
 export function startCountdown({ onStep } = {}) {
   const notice = element("p").class("sr-only").attr("role", "status");
   const root = element("div").class("start-countdown").attr("hidden", true).attr("aria-hidden", true);
-  let goAt = 0, ahead = 0, shown = "", left = 0;
+  let goAt = 0, ahead = 0, shown = "", left = 0, armed = false;
   return {
     root,
     notice,
@@ -23,10 +23,15 @@ export function startCountdown({ onStep } = {}) {
       goAt = data.startedAt ?? 0;
       ahead = data.serverTime - now;
       left = goAt - data.serverTime;
+      // Only a match that starts frozen gets the overlay; tutorial stages and
+      // resumes after play began start straight away.
+      armed = left > 0;
       shown = "";
+      root.attr("hidden", true).clear();
     },
     tick(now) {
       left = goAt - (now + ahead);
+      if (!armed) return;
       const step = countStep(left);
       if (step === shown) return;
       shown = step;
@@ -41,6 +46,7 @@ export function startCountdown({ onStep } = {}) {
     get counting() { return left > 0; },
     stop() {
       goAt = left = 0;
+      armed = false;
       shown = "";
       root.attr("hidden", true).clear();
     },

@@ -54,6 +54,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     onSecond: (seconds) => { if (seconds > 0 && seconds <= 10 && visible && !ended) sound("countdown"); },
   });
   const stage = element("div").class("game-stage");
+  const leaveButton = element("button").attr("type", "button").class("secondary compact").text("Leave match").on("click", () => onLeave());
   const spectator = element("p")
     .class("spectator-notice")
     .attr("role", "status")
@@ -84,11 +85,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
             .class("game-controls")
             .children(
               controls,
-              element("button")
-                .attr("type", "button")
-                .class("secondary compact")
-                .text("Leave match")
-                .on("click", onLeave),
+              leaveButton,
             ),
         ),
       sidebar,
@@ -449,6 +446,19 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       reconcile();
     },
     get suddenDeath() { return clock.phase === "sudden"; },
+    // Tutorial hooks: the leave label, an arena layer, a stage fade, a demo
+    // clock and focus.
+    setLeaveLabel(text) { leaveButton.text(text); },
+    attach(node) { arena.child(node); },
+    fadeIn() {
+      if (!reducedMotion.matches)
+        arena.node.animate([{ opacity: 0, transform: "scale(.985)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: "ease-out" });
+    },
+    setClock(data) {
+      if (data.clock) clock.start({ ...data, startedAt: 0 }, performance.now());
+      else clock.stop();
+    },
+    focus() { if (visible && !settingsOpen) arena.focus(); },
     reset() {
       notifications.clear();
       clearTimeout(bannerTimer);

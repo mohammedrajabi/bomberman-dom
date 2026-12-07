@@ -6,9 +6,12 @@ import { gameScreen } from "./game.js";
 import { resultsScreen } from "./results.js";
 import { landingScreen } from "./landing.js";
 import { gameSettings } from "../components/game-settings.js";
-import { createGamePreferences } from "../game/preferences.js";
+import { createGamePreferences, keyLabel } from "../game/preferences.js";
 import { fpsCounter } from "../components/fps-counter.js";
 import { countCalls } from "../components/start-countdown.js";
+import { tutorialGuide, tutorialClips } from "../components/tutorial-guide.js";
+import { tutorialHints } from "../components/tutorial-hints.js";
+import { planHint, cellOf } from "../game/tutorial-route.js";
 
 const mapLabel = (mapId) => mapId[0].toUpperCase() + mapId.slice(1);
 
@@ -24,11 +27,17 @@ export function multiplayerScreen({
   returning,
 }) {
   let entered = returning;
+  // A private training session; never at the same time as a lobby seat.
+  let training = false;
+  let learnerId = "";
+  // The latest tutorial grid for the on-arena hints (see tutorial-route.js).
+  let world = null;
+  let lesson = null;
   const menu = landingScreen(() => {
     entered = true;
     render();
     join.focus();
-  });
+  }, startTutorial);
   const count = element("span").class("room-count");
   const error = element("p")
     .class("feedback")
@@ -50,6 +59,8 @@ export function multiplayerScreen({
         .text("Pick an alias. Claim your colors. Meet the competition."),
       joinNotice,
       join.root,
+      element("button").attr("type", "button").class("secondary compact back-to-menu")
+        .text("Main menu").on("click", () => { entered = false; render(); }),
     );
   const players = element("div").class("players");
   const edit = profileForm({
@@ -161,12 +172,70 @@ export function multiplayerScreen({
   const fps = fpsCounter(preferences);
   fps.refresh();
   if (!document.hidden) fps.start();
-  const game = gameScreen({ send, onLeave, preferences, getFrameStats: () => fps.stats, sound: name => audio.play(name),
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const guide = tutorialGuide({
+    onNext: () => send("tutorial.next"),
+    onArena: () => exitTutorial(true),
+    // Story pages play as a scene over the arena; practical lessons move
+    // Master Lin to the sidebar so the arena is free. Keys always drive the
+    // player, so a clicked Next hands focus back to the arena.
+    onMode: (mode) => {
+      if (mode === "scene") {
+        game.attach(guide.root);
+        hints.clear();
+      } else game.sidebar.child(guide.root);
+    },
+    onClick: () => game.focus(),
+    speak: (clip) => { if (clip) void audio.voice(clip, "", 0); },
+    lineLength: (line) => audio.voiceLength(line.voice),
+    reducedMotion: () => reducedMotion.matches,
+    keys: () => {
+      const b = preferences.bindings;
+      return { move: ["up", "left", "down", "right"].map(a => keyLabel(b[a][0])).join(" "),
+        bomb: b.bomb.map(keyLabel).join("/"), detonate: b.detonate.map(keyLabel).join("/") };
+    },
+  });
+  const hints = tutorialHints({ keyLabel, bindings: () => preferences.bindings });
+  const game = gameScreen({ send, onLeave: () => training ? exitTutorial(false) : onLeave(), preferences, getFrameStats: () => fps.stats, sound: name => audio.play(name),
     // Sudden death switches to the racing track first: a scene change stops voices.
     announce: (clip, stinger) => { audio.scene("sudden"); void audio.voice(clip, stinger); },
     // Count-in calls land on the number: a tick under each, no stinger gap.
     callout: clip => void audio.voice(clip, clip === "count-go" ? "join" : "countdown", 0),
     prepareAnnouncer: clip => audio.prepareVoice(clip) });
+  game.attach(hints.root);
+  function refreshHints() {
+    if (!training || !world || !lesson || lesson.done || guide.mode !== "card") return hints.clear();
+    hints.show(planHint(lesson.id, { ...world, target: lesson.target }));
+  }
+  function startTutorial() {
+    if (!online || !send("tutorial.start", { skinId: homeProfile?.skinId ?? "red" })) return;
+    training = true;
+    learnerId = "";
+    world = lesson = null;
+    tutorialClips.forEach(clip => audio.prepareVoice(clip));
+    game.setLeaveLabel("Exit tutorial");
+    render();
+  }
+  function exitTutorial(toArena) {
+    if (training) send("tutorial.leave");
+    training = false;
+    world = lesson = null;
+    guide.reset();
+    hints.clear();
+    game.setLeaveLabel("Leave match");
+    entered = toArena;
+    render();
+    if (toArena) join.focus();
+  }
+  // Enter turns Master Lin's pages (Space stays the bomb key), unless the
+  // player is typing or on a button.
+  document.addEventListener("keydown", (event) => {
+    if (!training || guide.mode !== "scene" || !guide.canAdvance) return;
+    if (event.key !== "Enter") return;
+    if (event.target.closest?.("input, textarea, select, button, dialog")) return;
+    event.preventDefault();
+    guide.advance();
+  });
   const settings = gameSettings({
     preferences, audio,
     onOpen() { game.setSettingsOpen(true); },
@@ -260,11 +329,11 @@ export function multiplayerScreen({
   function render() {
     if (!latest) return;
     const self = latest.players.find((p) => p.id === currentId);
-    const started = !!self && latest.status === "started";
-    const ended = !!self && latest.status === "ended";
-    menu.attr("hidden", entered || !!self);
-    registration.attr("hidden", !entered || !!self);
-    const inLobby = !!self && !started && !ended;
+    const started = !!self && latest.status === "started" || training;
+    const ended = !!self && latest.status === "ended" && !training;
+    menu.attr("hidden", entered || !!self || training);
+    registration.attr("hidden", !entered || !!self || training);
+    const inLobby = !!self && !started && !ended && !training;
     lobby.attr("hidden", !inLobby);
     root.attr("data-lobby", inLobby);
     if (!inLobby && profileDialog.node.open) profileDialog.node.close();
@@ -283,14 +352,14 @@ export function multiplayerScreen({
         latest.rematchDeadline ?? 0,
         latest.players,
       );
-    const destination = started ? "game" : ended ? "results" : "lobby";
+    const destination = started && !training ? "game" : ended ? "results" : "lobby";
     if (destination !== chatLocation) {
       (started ? game.sidebar : ended ? results.sidebar : lobby).child(
         chat.root,
       );
       chatLocation = destination;
     }
-    if (!currentId || ended || !latest.match) game.reset();
+    if (!training && (!currentId || ended || !latest.match)) game.reset();
     const scene = ended ? "results" : started ? (game.suddenDeath ? "sudden" : "match") : self ? "lobby" : "menu";
     audio.scene(scene);
     if (ended && latest.result && soundedResult !== latest.result.matchId) {
@@ -425,9 +494,50 @@ export function multiplayerScreen({
     },
     gameSnapshot(data) {
       game.snapshot(data);
+      if (training && world) {
+        const tiles = world.base.slice();
+        for (const c of data.destroyedBlocks ?? []) tiles[c.y * world.columns + c.x] = "empty";
+        for (const c of data.closedCells ?? []) tiles[c.y * world.columns + c.x] = "wall";
+        world = { ...world, tiles, bombs: data.bombs ?? [], powerups: data.powerups ?? [],
+          me: data.players.find(p => p.id === learnerId), dummy: data.players.find(p => p.ai) };
+        refreshHints();
+      }
     },
     gameEvent(data) {
       game.event(data);
+      if (training && data.event === "powerup.collected" && data.data.playerId === learnerId) {
+        guide.collected(data.data.type);
+      }
+    },
+    tutorialStage(data) {
+      if (!training) return;
+      learnerId = data.players.find(p => !p.ai)?.id ?? "";
+      const me = data.players.find(p => p.id === learnerId);
+      const { columns, rows, tiles } = data.arena;
+      // The sudden-death lesson asks the learner to hold their starting tile.
+      world = { columns, rows, base: tiles, tiles, bombs: data.bombs ?? [], powerups: data.powerups ?? [],
+        me, dummy: data.players.find(p => p.ai), home: me && cellOf(me) };
+      game.start(data, learnerId);
+      render();
+      game.fadeIn();
+      if (guide.mode !== "scene") game.focus();
+      refreshHints();
+    },
+    tutorialStep(state) {
+      if (!training) return;
+      lesson = state;
+      const fresh = guide.show(state);
+      if (!fresh && state.done) audio.play("join");
+      // The control bar's button is the only way out; after the last lesson
+      // it returns to the main menu.
+      game.setLeaveLabel(state.wait === "finish" ? "Main menu" : "Exit tutorial");
+      if (fresh) game.focus();
+      refreshHints();
+    },
+    tutorialClock(data) {
+      if (!training) return;
+      game.setClock(data);
+      render();
     },
     gameInputRejected() {
       game.inputRejected();
@@ -441,6 +551,11 @@ export function multiplayerScreen({
       if (joined && !latest.match) audio.play("join");
     },
     setOnline(value) {
+      // The server drops a tutorial with its connection; return to the menu.
+      if (!value && training) {
+        exitTutorial(false);
+        feedback.set("Connection lost. The tutorial was closed.");
+      }
       online = value;
       reconnect.attr("disabled",value);
       render();

@@ -392,6 +392,11 @@ export function createAudio({
     prepareVoice(id) {
       if (context) voiceFor(id).catch(() => {});
     },
+    // Length of a clip in seconds, or 0 when it cannot be loaded.
+    async voiceLength(id) {
+      if (!context) return 0;
+      try { return (await voiceFor(id)).duration; } catch { return 0; }
+    },
     // Stinger then the announced clip. A newer call replaces the previous one.
     async voice(skinId, stinger = "skin.select", delay = voiceDelay) {
       if (effectsOff()) return;

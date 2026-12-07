@@ -101,6 +101,12 @@ const client = createSocketClient({
         result: message.payload.result,
       };
       screen.update(latest, selfId);
+    } else if (message.type === "tutorial.stage") {
+      screen.tutorialStage(message.payload);
+    } else if (message.type === "tutorial.step") {
+      screen.tutorialStep(message.payload);
+    } else if (message.type === "tutorial.clock") {
+      screen.tutorialClock(message.payload);
     } else if (message.type === "game.snapshot") {
       screen.gameSnapshot(message.payload);
     } else if (message.type === "game.event") {

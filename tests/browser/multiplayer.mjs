@@ -207,6 +207,8 @@ try {
         ),
       ),
     );
+    // Play starts after the 3-2-1 count-in: wait for the first simulated tick.
+    await Promise.all(pages.map((p) => until(p, "qa.snapshot.matchId===qa.match.id && qa.snapshot.tick > 0", 10000)));
     const match = await a.evaluate("qa.match.id");
     for (const p of pages) {
       await p.command("Page.bringToFront");

@@ -85,6 +85,8 @@ try {
   await until(p,"window.started.id!=="+JSON.stringify(initial.id));
   assert.ok(await p.evaluate("started.players.every(p=>p.lives===3 && !p.detonator && !p.bombPush && p.stats.bombsPlaced===0) && !started.bombs.length"));
  }
+ // Play starts after the 3-2-1 count-in; the first snapshot arrives at GO.
+ await until(lead,'window.snap?.matchId===started.id');
  await checkWalking(lead, mode + " second match");
  console.log(mode,"Second match has a new ID, three lives and fresh statistics");
  console.log(mode,"AI moved and bombed, refresh restored match, synchronized result and lobby return passed");

@@ -1,6 +1,7 @@
 import { element } from "../../framework/index.js";
 
-export function landingScreen(onEnter) {
+// The main menu: enter the arena, or learn the game in the tutorial first.
+export function landingScreen(onEnter, onTutorial) {
   return element("section")
     .class("cabinet")
     .attr("aria-labelledby", "title")
@@ -16,5 +17,10 @@ export function landingScreen(onEnter) {
         .attr("type", "button")
         .text("Enter arena")
         .on("click", onEnter),
+      element("button")
+        .attr("type", "button")
+        .class("menu-tutorial")
+        .text("Tutorial")
+        .on("click", onTutorial),
     );
 }
