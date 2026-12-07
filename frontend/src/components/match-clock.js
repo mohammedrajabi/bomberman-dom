@@ -21,7 +21,7 @@ export function matchClock({ onWarn, onSecond }) {
     .attr("aria-live", "off")
     .attr("hidden", true)
     .children(label, time);
-  let clock, ahead, shown, phase, next = 0;
+  let clock, ahead, begins, shown, phase, next = 0;
   function setPhase(value) {
     if (phase === value) return;
     phase = value;
@@ -33,6 +33,7 @@ export function matchClock({ onWarn, onSecond }) {
     start(data, now) {
       clock = data.clock;
       ahead = data.serverTime - now;
+      begins = data.startedAt ?? 0; // The clock holds during the opening count-in.
       shown = phase = undefined;
       next = 0;
       root.attr("hidden", !clock);
@@ -45,7 +46,7 @@ export function matchClock({ onWarn, onSecond }) {
     tick(now, quiet = false) {
       if (!clock) return;
       const server = now + ahead;
-      const remaining = clock.endsAt - server;
+      const remaining = clock.endsAt - Math.max(server, begins);
       const seconds = Math.max(0, Math.ceil(remaining / 1000));
       if (seconds !== shown) {
         shown = seconds;

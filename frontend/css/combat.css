@@ -939,3 +939,52 @@
     transform: scale(.6);
   }
 }
+
+/* Opening 3-2-1-GO. Centered over the arena; each step is a fresh node so the
+   pop-in replays. Only transform and opacity animate. */
+.start-countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.start-countdown[hidden] {
+  display: none;
+}
+
+.start-countdown span {
+  color: #fff;
+  font: calc(var(--tile) * 3)/1 var(--pixel);
+  text-shadow: 4px 4px 0 #ff4f6d, 8px 8px 0 #1a0f3a;
+  animation: count-pop .9s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+.start-countdown[data-step="go"] span {
+  color: #ffd23f;
+  font-size: calc(var(--tile) * 2.4);
+  animation-duration: .9s;
+  animation-name: count-go;
+}
+
+@keyframes count-pop {
+  0% { transform: scale(2.2); opacity: 0; }
+  25% { transform: scale(1); opacity: 1; }
+  80% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.7); opacity: 0; }
+}
+
+@keyframes count-go {
+  0% { transform: scale(.4); opacity: 0; }
+  20% { transform: scale(1.15); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-countdown span {
+    animation: none;
+  }
+}

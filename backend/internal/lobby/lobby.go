@@ -22,6 +22,10 @@ const (
 	ChatInterval    = 750 * time.Millisecond // Minimum time between a player's chat messages to prevent spam.
 )
 
+// StartCountIn is the in-arena 3-2-1 before players can act. Tests that are
+// not about the countdown set it to zero.
+var StartCountIn = 3 * time.Second
+
 // Peer represents a player's connection and defines how to send messages, close the connection, and check if it is active.
 // Peer implementations must enqueue without blocking and must be comparable.
 // Slow clients are disconnected by the transport, never allowed to stall the lobby.
@@ -453,6 +457,7 @@ func (m *Manager) advance(now time.Time) bool {
 			m.game = game.NewAIMatch(m.match.ID, m.mapID, players, now, rand.Int64(), m.mode, m.difficulty)
 			m.match.Players = append(players, m.game.Started().Players[len(players)].Identity)
 		}
+		m.game.CountIn(StartCountIn)
 		m.resultAnnounced = false
 		m.rematching = false
 		m.countdown = time.Time{}

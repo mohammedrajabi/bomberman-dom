@@ -393,7 +393,7 @@ export function createAudio({
       if (context) voiceFor(id).catch(() => {});
     },
     // Stinger then the announced clip. A newer call replaces the previous one.
-    async voice(skinId, stinger = "skin.select") {
+    async voice(skinId, stinger = "skin.select", delay = voiceDelay) {
       if (effectsOff()) return;
       stop(announcer);
       announcer = undefined;
@@ -415,7 +415,7 @@ export function createAudio({
         source.disconnect();
       };
       announcer = source;
-      source.start(Math.max(context.currentTime, requested + voiceDelay));
+      source.start(Math.max(context.currentTime, requested + delay));
     },
     pause(value) {
       paused = value;

@@ -96,6 +96,15 @@ func (g *Game) Advance(now time.Time) bool {
 	if g.result != nil {
 		return false
 	}
+	if now.Before(g.started) {
+		// Count-in: nothing simulates yet. Keep the snapshot time current so a
+		// reconnecting client still sees how long the countdown has left.
+		g.lastStep = now
+		return false
+	}
+	if g.lastStep.Before(g.started) {
+		g.lastStep = g.started
+	}
 	if now.Sub(g.lastStep) > 5*Step {
 		g.lastStep = now.Add(-5 * Step)
 	}
@@ -124,6 +133,21 @@ func (g *Game) Advance(now time.Time) bool {
 		}
 	}
 	return changed
+}
+
+// CountIn delays play by d after creation. Commands are refused and no step
+// runs until then; the match clock starts when play does.
+func (g *Game) CountIn(d time.Duration) {
+	g.started = g.started.Add(d)
+	g.clock = newClock(g.started, g.Config)
+}
+
+// counting reports whether the opening countdown is still running.
+func (g *Game) counting(now time.Time) (string, string) {
+	if now.Before(g.started) {
+		return "match_starting", "The match starts after the countdown."
+	}
+	return "", ""
 }
 
 func (g *Game) Snapshot() Snapshot {

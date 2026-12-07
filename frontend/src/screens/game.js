@@ -8,10 +8,11 @@ import { createGamePreferences, keyLabel } from "../game/preferences.js";
 import { createFrameMeter } from "../game/frame-meter.js";
 import { powerupNotifications } from "../components/powerup-notifications.js";
 import { matchClock } from "../components/match-clock.js";
+import { startCountdown, countCalls } from "../components/start-countdown.js";
 const abilityKinds = [["bombPush","bomb-push","Bomb Push"],["bombPass","bomb-pass","Bomb Pass"],
   ["blockPass","block-pass","Block Pass"],["detonator","detonator","Detonator"]];
 
-export function gameScreen({ send, onLeave, preferences = createGamePreferences(), getFrameStats, sound = () => {}, announce = () => {}, prepareAnnouncer = () => {} }) {
+export function gameScreen({ send, onLeave, preferences = createGamePreferences(), getFrameStats, sound = () => {}, announce = () => {}, callout = () => {}, prepareAnnouncer = () => {} }) {
   let bindings = preferences.bindings;
   let settingsOpen = false;
   const hud = element("div")
@@ -33,7 +34,12 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   const suddenBanner = element("div").class("sudden-banner").attr("hidden", true).attr("aria-hidden", true)
     .child(element("span").text("Sudden death"));
   const suddenNotice = element("p").class("sr-only").attr("role", "status");
-  arena.children(suddenBanner, suddenNotice);
+  // Opening 3-2-1-GO over the arena centre while the server holds play.
+  const countIn = startCountdown({
+    onStep: (step) => { if (visible && !ended) callout(step === "go" ? "count-go" : `count-${step}`); },
+  });
+  let countingIn = false;
+  arena.children(suddenBanner, suddenNotice, countIn.root, countIn.notice);
   let bannerTimer;
   function showSuddenDeath() {
     suddenNotice.text("Sudden death! Walls are closing in.");
@@ -167,6 +173,13 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   function render(now) {
     draw(timeline.sample(now), prediction.sample(now), now);
     clock.tick(now);
+    countIn.tick(now);
+    if (countingIn !== countIn.counting) {
+      // GO: held keys are kept and sent as a fresh intent now that play began.
+      countingIn = countIn.counting;
+      keyboard?.resetMovement(canMove());
+      reconcile();
+    }
     if (suddenPhase !== clock.phase) {
       suddenPhase = clock.phase;
       arena.attr("data-sudden", suddenPhase === "sudden");
@@ -186,6 +199,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     if (running) frameId = requestAnimationFrame(render);
   }
 
+  const canMove = () => !awaitingSpawn && !eliminated && !ended && !countingIn;
+
   function reconcile() {
     const animate = visible && online && ready && !ended;
     if (liveDisplay !== animate) {
@@ -194,7 +209,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     }
     const hint = ["up","left","down","right"].map(action => keyLabel(bindings[action][0])).join("/");
     const nextHint = !online || !ready ? "Controls paused · awaiting connection" :
-      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : hint + " · Bomb: " + bindings.bomb.map(keyLabel).join("/") +
+      eliminated ? "Spectating" : awaitingSpawn ? "Awaiting safe spawn" : countingIn ? "Get ready…" : hint + " · Bomb: " + bindings.bomb.map(keyLabel).join("/") +
         (canDetonate ? " · " + bindings.detonate.map(keyLabel).join("/") + " — Detonate" : "");
     if (controlHint.get() !== nextHint) {
       controlHint.set(nextHint);
@@ -216,14 +231,15 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     if (active && !keyboard) {
       keyboard = createKeyboardController(
         (input) => {
-          if (online && !awaitingSpawn && send("game.input", { ...input, matchId, lives: localLives, lifeSequence: localLifeSequence }) !== false)
+          if (online && !awaitingSpawn && !countingIn && send("game.input", { ...input, matchId, lives: localLives, lifeSequence: localLifeSequence }) !== false)
             prediction.input(input, performance.now());
         },
         { getBindings: () => bindings,
-          onBomb: () => online && !awaitingSpawn && send("game.bomb", { matchId, lives: localLives, lifeSequence: localLifeSequence }),
-          onDetonate: () => online && !awaitingSpawn && canDetonate && send("game.detonate", {matchId, lives:localLives, lifeSequence:localLifeSequence}) },
+          onBomb: () => online && !awaitingSpawn && !countingIn && send("game.bomb", { matchId, lives: localLives, lifeSequence: localLifeSequence }),
+          onDetonate: () => online && !awaitingSpawn && !countingIn && canDetonate && send("game.detonate", {matchId, lives:localLives, lifeSequence:localLifeSequence}) },
       );
       keyboard.setBlocked(settingsOpen);
+      if (countingIn) keyboard.resetMovement(false);
     } else if (!active && keyboard) {
       keyboard.destroy({ notify: false });
       keyboard = undefined;
@@ -243,7 +259,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     canDetonate = !!self?.detonator;
     eliminated = !!self?.eliminated;
     if (resetKeys)
-      keyboard?.resetMovement(!awaitingSpawn && !eliminated && !ended);
+      keyboard?.resetMovement(canMove());
     const notice = `${eliminated}/${ended}/${data.activePlayers}`;
     if (notice !== spectatorText) {
       stage.attr("data-spectating", eliminated && !ended);
@@ -387,7 +403,10 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       lastState = data.stateSequence ?? data.tick;
       combat.start(data.id, tileNodes, data.arena.tiles, data.eventSequence);
       clock.start(data, performance.now());
+      countIn.start(data, performance.now());
+      countingIn = countIn.counting;
       prepareAnnouncer("sudden-death");
+      if (countingIn) countCalls.forEach(prepareAnnouncer);
       ready = true;
       draw(data.players);
       applyCombat(data);
@@ -435,6 +454,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       clearTimeout(bannerTimer);
       suddenBanner.attr("hidden", true);
       clock.stop();
+      countIn.stop();
+      countingIn = false;
       if (!matchId) return;
       visible = false;
       ready = false;

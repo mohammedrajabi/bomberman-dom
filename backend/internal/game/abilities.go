@@ -64,6 +64,9 @@ func (g *Game) Detonate(id string, now time.Time) (string, string) {
 	if g.result != nil {
 		return "match_ended", "This match has ended."
 	}
+	if code, message := g.counting(now); code != "" {
+		return code, message
+	}
 	p := g.find(id)
 	if p == nil || !p.Connected || p.PermanentlyDisconnected {
 		return "not_in_match", "You are not connected to this match."

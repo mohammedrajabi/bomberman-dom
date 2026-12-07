@@ -8,6 +8,7 @@ import { landingScreen } from "./landing.js";
 import { gameSettings } from "../components/game-settings.js";
 import { createGamePreferences } from "../game/preferences.js";
 import { fpsCounter } from "../components/fps-counter.js";
+import { countCalls } from "../components/start-countdown.js";
 
 const mapLabel = (mapId) => mapId[0].toUpperCase() + mapId.slice(1);
 
@@ -162,7 +163,10 @@ export function multiplayerScreen({
   if (!document.hidden) fps.start();
   const game = gameScreen({ send, onLeave, preferences, getFrameStats: () => fps.stats, sound: name => audio.play(name),
     // Sudden death switches to the racing track first: a scene change stops voices.
-    announce: (clip, stinger) => { audio.scene("sudden"); void audio.voice(clip, stinger); }, prepareAnnouncer: clip => audio.prepareVoice(clip) });
+    announce: (clip, stinger) => { audio.scene("sudden"); void audio.voice(clip, stinger); },
+    // Count-in calls land on the number: a tick under each, no stinger gap.
+    callout: clip => void audio.voice(clip, clip === "count-go" ? "join" : "countdown", 0),
+    prepareAnnouncer: clip => audio.prepareVoice(clip) });
   const settings = gameSettings({
     preferences, audio,
     onOpen() { game.setSettingsOpen(true); },
@@ -225,8 +229,11 @@ export function multiplayerScreen({
         ? latest.countdownDeadline
         : latest.waitingDeadline;
     const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
-    if (latest.status === "countdown" && remaining > 0 && remaining <= 3 && lastSecond !== remaining)
+    if (latest.status === "countdown" && remaining > 0 && remaining <= 3 && lastSecond !== remaining) {
       audio.play("countdown");
+      // Decode the in-arena 3-2-1 calls before the match screen needs them.
+      if (remaining === 3) countCalls.forEach(clip => audio.prepareVoice(clip));
+    }
     lastSecond = remaining;
     const tooMany = latest.mode === "solo" && latest.playerCount > 1 ||
       latest.mode === "coop" && latest.playerCount > 3;

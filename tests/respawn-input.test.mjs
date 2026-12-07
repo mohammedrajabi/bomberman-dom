@@ -29,6 +29,7 @@ test("game screen resumes held movement through prediction after immediate and d
     combatRenderer: () => ({ snapshot() {}, start() {}, clear() {}, release() {} }),
     powerupNotifications: () => ({ root: element(), clear() {} }),
     matchClock: () => ({ root: element(), start() {}, sync() {}, tick() {}, stop() {}, phase: undefined }),
+    startCountdown: () => ({ root: element(), notice: element(), start() {}, tick() {}, stop() {}, counting: false }), countCalls: [],
     setTimeout, clearTimeout,
     window: target, performance: { now: () => now },
     requestAnimationFrame() {}, cancelAnimationFrame() {},
