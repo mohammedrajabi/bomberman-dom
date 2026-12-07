@@ -27,7 +27,7 @@ try{
   const rows=await p.evaluate("result.standings");
   assert.equal(rows.find(x=>x.id==="0").lives,2);
   assert.equal(rows.find(x=>x.id==="1").lives,3);
-  assert.ok(await p.evaluate('document.querySelector(".results-layout").innerText.includes("Human team wins")'));
+  assert.ok(await p.evaluate('document.querySelector(".results-layout").innerText.includes("Team wins!")'));
  }
  const r=await fetch(url+"/qa/phase",{method:"POST",body:JSON.stringify("ai-retaliation")});assert.ok(r.ok);
  for(const p of pages){

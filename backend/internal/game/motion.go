@@ -10,6 +10,21 @@ func sign(direction string) float64 {
 	return 1
 }
 
+// cornerLean is how far off a lane center a player must be before a blocked
+// move slides them into the neighboring lane.
+const cornerLean = .05
+
+// laneOpen reports whether a player centered on the lane at cross could start
+// moving in direction from axis.
+func (g *Game) laneOpen(p *Player, axis, cross float64, direction string, solid func(int, int) bool) bool {
+	h := horizontal(direction)
+	x, y := cross, axis
+	if h {
+		x, y = axis, cross
+	}
+	return g.fitsPlayer(p, x, y) && math.Abs(sweep(axis, cross, sign(direction)*.01, h, solid)-axis) > epsilon
+}
+
 // movePlayer is mirrored by frontend/src/game/movement.js. All alignment and
 // buffered turning spends the same Manhattan distance budget as straight travel.
 func (g *Game) movePlayer(p *Player, budget float64) {
@@ -72,6 +87,30 @@ func (g *Game) movePlayer(p *Player, budget float64) {
 			}
 			if math.Abs(center-cross) > epsilon {
 				return
+			}
+		}
+		// Corner sliding: when the own lane is blocked straight ahead but the
+		// player leans into a neighboring lane that is open, walk sideways into
+		// it first. A centered player never slides.
+		if lean := cross - center; math.Abs(lean) > cornerLean+epsilon && !g.laneOpen(p, axis, center, direction, solid) {
+			next := center + math.Copysign(1, lean)
+			if g.laneOpen(p, axis, next, direction, solid) {
+				slid := sweep(cross, axis, math.Copysign(min(budget, math.Abs(next-cross)), lean), !h, solid)
+				if math.Abs(slid-cross) > epsilon {
+					budget -= math.Abs(slid - cross)
+					// The slide replaces any older buffered turn, so the
+					// alignment step can finish it once the lane changes.
+					p.TravelDirection = ""
+					if h {
+						p.Y = slid
+					} else {
+						p.X = slid
+					}
+					if math.Abs(next-slid) > epsilon {
+						return
+					}
+					continue
+				}
 			}
 		}
 		moved := sweep(axis, cross, sign(direction)*budget, h, solid)

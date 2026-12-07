@@ -29,6 +29,10 @@ try {
   if(i===0){
    await page.evaluate(`document.querySelector('.mode-choices button[data-mode="${mode}"]').click()`);
    await until(page,'!document.querySelector(".mode-settings .player-row").hidden');
+   // The contenders seat the AI rival; Solo leaves no open seats, Co-Op waits for teammates.
+   await until(page,'!!document.querySelector(".players .seat-ai")');
+   assert.equal(await page.evaluate('document.querySelectorAll(".players .seat-empty").length'),mode==="solo"?0:2);
+   assert.equal(await page.evaluate('document.querySelector(".players").textContent.includes("Waiting for player")'),false);
   }
  }
  const lead=pages[0];

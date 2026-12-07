@@ -1,9 +1,62 @@
 import { element, state } from "../../framework/index.js";
 import { character } from "../components/characters.js";
 
+const ordinal = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Headline copy for the viewer: eyebrow, title and a personal summary line.
+function headline(result, label, me, cooperative) {
+  const champion = result.standings.find((player) => player.id === result.winnerId);
+  const mode = `${result.mode === "solo" ? "SOLO" : "CO-OP"} · ${String(result.difficulty ?? "").toUpperCase()}`;
+  const eyebrow = cooperative ? mode
+    : label === "victory" ? "LAST ONE STANDING"
+      : label === "draw" ? "NO SURVIVORS"
+        : champion ? `${champion.nickname} WINS` : "MATCH COMPLETE";
+  const title = label === "draw" ? "Draw!"
+    : result.mode === "coop" ? (label === "victory" ? "Team wins!" : "AI wins")
+      : label === "victory" ? "You win!" : "You lose";
+  const knockouts = me ? count(me.stats.eliminations, "knockout") : "";
+  const summary = !me ? (champion ? `${champion.nickname} wins!` : "No active players remain.")
+    : label === "draw" ? `The last players fell together · ${knockouts}`
+      : cooperative ? `${knockouts} · ${count(me.stats.blocksDestroyed, "block")} destroyed`
+        : label === "victory" ? `Finished with ${me.lives} ${me.lives === 1 ? "life" : "lives"} and ${knockouts}`
+          : `You placed ${ordinal(me.rank)} of ${result.standings.length} · ${knockouts}`;
+  return { eyebrow, title, summary };
+}
+
+// Top three standings on podium blocks, arranged 2-1-3; ties share a height.
+function podiumSpots(result, selfId) {
+  const top = result.standings.slice(0, 3);
+  const order = [top[1], top[0], top[2]].filter(Boolean);
+  return order.map((player) => {
+    const spot = element("div")
+      .class("podium-spot")
+      .attr("role", "listitem")
+      .attr("data-rank", Math.min(player.rank, 3))
+      .attr("data-skin", player.skinId)
+      .attr("data-self", player.id === selfId);
+    if (player.rank === 1 && !result.draw)
+      spot.child(element("span").class("podium-crown").attr("role", "img").attr("aria-label", "Winner"));
+    return spot.children(
+      element("div").class("podium-figure").child(character(player.skinId)),
+      element("div").class("podium-block").children(
+        element("strong").class("podium-rank").text(player.rank),
+        element("span").class("podium-name").attr("title", player.nickname).text(player.nickname),
+      ),
+    );
+  });
+}
+
 export function resultsScreen(send, onExit) {
   const outcome = element("h1");
-  const winner = element("div").class("result-winner");
+  const eyebrow = element("p").class("eyebrow results-eyebrow");
+  const summary = element("p").class("result-summary");
+  const podium = element("div").class("results-podium").attr("role", "list").attr("aria-label", "Podium");
+  // Confetti pieces are built once and only animate on a win.
+  const confetti = element("div").class("results-confetti").attr("aria-hidden", true).children(
+    ...Array.from({ length: 18 }, (_, i) => element("i").attr("style",
+      `--x:${(i * 37) % 100}%;--d:${((i * 0.29) % 2.4).toFixed(2)}s;--c:${["#ffd23f", "#3fd6ff", "#ff5d8f", "#a77bff", "#6ed66b"][i % 5]}`)),
+  );
   const lineup = element("div")
     .class("results-lineup")
     .attr("role", "list")
@@ -62,13 +115,11 @@ export function resultsScreen(send, onExit) {
       element("section")
         .class("panel results-panel")
         .children(
-          element("p").class("eyebrow").text("MATCH COMPLETE"),
-          outcome,
-          winner,
-          lineup,
-          note,
+          element("div").class("results-hero").children(confetti, podium, eyebrow, outcome, summary),
           timer,
           element("div").class("result-actions").children(button, exit),
+          note,
+          lineup,
           voteHelp,
           element("div").class("standings-scroll").child(table),
         ),
@@ -110,22 +161,15 @@ export function resultsScreen(send, onExit) {
             ? "victory"
             : "defeat";
         root.attr("data-outcome", label);
-        outcome.text(label.toUpperCase());
-        winner.clear();
+        const me = result.standings.find((player) => player.id === selfId);
+        const text = headline(result, label, me, cooperative);
+        eyebrow.text(text.eyebrow);
+        outcome.text(text.title);
+        summary.text(text.summary);
+        podium.clear().children(...podiumSpots(result, selfId));
         lineup.clear();
         lineupPlayers.clear();
         standings.clear();
-        const champion = result.standings.find(
-          (player) => player.id === result.winnerId,
-        );
-        if (cooperative) {
-          const side = result.draw ? "Draw" : result.winningSide==="humans" ? "Human team wins" : "AI wins";
-          winner.child(element("p").text(`${result.mode==="solo" ? "Solo" : "Co-Op"} · ${result.difficulty} · ${side}`));
-        } else if (champion) {
-          winner.children(element("p").text(`${champion.nickname} wins!`));
-        } else {
-          winner.child(element("p").text("No active players remain."));
-        }
         for (const player of result.standings) {
           standings.child(
             element("tr")

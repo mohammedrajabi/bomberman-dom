@@ -337,11 +337,89 @@ summary:focus-visible {
   object-fit: contain;
 }
 
+/* The lobby fills the screen and all three panels share its height. Each panel
+   has a scrolling body and a pinned footer, so nothing grows past the fold. */
+.multiplayer[data-lobby="true"] {
+  height: max(100svh, 640px);
+}
+
 .lobby-grid {
   display: grid;
   grid-template-columns: minmax(240px, .9fr) minmax(300px, 1.2fr) minmax(260px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 1rem;
-  align-items: start;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.lobby-grid>.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lobby-panel-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lobby-panel-body,
+.lobby-grid .chat-log {
+  scrollbar-width: thin;
+  scrollbar-color: var(--panel-border) transparent;
+}
+
+/* The map preview gives up height first, so the status line stays in view. */
+.map-panel .lobby-panel-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-panel .lobby-panel-body>* {
+  flex: none;
+}
+
+.map-panel .lobby-panel-body>.map-preview {
+  flex: 1 1 220px;
+  height: auto;
+  min-height: 96px;
+  max-height: 260px;
+}
+
+.lobby-grid .player-row {
+  padding: .6rem 0;
+}
+
+.map-panel h3 {
+  margin: .25rem 0 .75rem;
+}
+
+.map-panel .map-choices {
+  margin: .75rem 0 .5rem;
+}
+
+.map-panel p {
+  margin-block: .5rem;
+}
+
+.lobby-panel-body {
+  margin-bottom: .75rem;
+}
+
+.lobby-panel-foot {
+  display: grid;
+  gap: .5rem;
+  margin-top: auto;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+}
+
+.lobby-grid .chat-log {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
 }
 
 .player-row {
@@ -362,8 +440,27 @@ summary:focus-visible {
   margin: .3rem 0;
 }
 
-.profile-editor {
-  margin: 1.25rem 0;
+.seat-empty {
+  color: var(--muted);
+}
+
+.seat-empty strong {
+  font-weight: normal;
+}
+
+.seat-silhouette {
+  width: 36px;
+  height: 48px;
+  flex-shrink: 0;
+  border: 2px dashed var(--line);
+}
+
+.profile-dialog .profile-form {
+  margin-top: 1rem;
+}
+
+.profile-dialog .feedback:empty {
+  display: none;
 }
 
 summary {
@@ -374,24 +471,25 @@ summary {
   line-height: 1.5;
 }
 
-.profile-editor .skin-card strong {
+.profile-dialog .skin-card strong {
   font-size: .875rem;
 }
 
-.profile-editor .character {
+.profile-dialog .character {
   width: 30px;
   height: 40px;
 }
 
-.profile-editor .skin-picker {
+.profile-dialog .skin-picker {
   gap: .35rem;
 }
 
-.profile-editor .skin-availability {
+.profile-dialog .skin-availability {
   font-size: .875rem;
 }
 
-.leave {
+.leave,
+.edit-profile {
   width: 100%;
 }
 
@@ -446,7 +544,7 @@ summary {
   font-size: clamp(.75rem, 1.4vw, 1rem);
   line-height: 1.5;
   color: var(--hot);
-  margin: 1.75rem 0 .75rem;
+  margin: 1rem 0 .5rem;
 }
 
 .chat-panel {
@@ -568,6 +666,32 @@ summary {
 
   .chat-log {
     height: 250px;
+  }
+
+  /* Too narrow for three equal columns: panels keep their natural height and
+     the page scrolls; the chat stretches to line up with the map panel. */
+  .multiplayer[data-lobby="true"] {
+    height: auto;
+  }
+
+  .lobby-grid {
+    grid-template-rows: auto;
+    flex: none;
+  }
+
+  .lobby-panel-body {
+    flex: none;
+    overflow: visible;
+  }
+
+  .map-panel .lobby-panel-body>.map-preview {
+    flex: none;
+    height: clamp(150px, 22vh, 220px);
+  }
+
+  .lobby-grid .chat-log {
+    flex: 1 1 0;
+    min-height: 250px;
   }
 }
 
@@ -721,7 +845,8 @@ input[aria-invalid=true] {
   white-space: nowrap;
 }
 
-.game-settings {
+.game-settings,
+.profile-dialog {
   color: var(--text);
   background: var(--panel);
   border: 2px solid var(--panel-border);
@@ -733,11 +858,13 @@ input[aria-invalid=true] {
   font-size: .875rem;
 }
 
-.game-settings::backdrop {
+.game-settings::backdrop,
+.profile-dialog::backdrop {
   background: var(--backdrop);
 }
 
-.game-settings header {
+.game-settings header,
+.profile-dialog header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -746,14 +873,20 @@ input[aria-invalid=true] {
   border-bottom: 1px solid var(--line);
 }
 
-.game-settings h2 {
+.game-settings h2,
+.profile-dialog h2 {
   margin: 0;
   font-size: 1.4rem;
   letter-spacing: -.03em;
 }
 
-.game-settings header p {
+.game-settings header p,
+.profile-dialog header p {
   margin: .4rem 0 0;
+}
+
+.profile-dialog {
+  width: min(94vw, 560px);
 }
 
 .settings-sections {
@@ -978,6 +1111,10 @@ input[aria-invalid=true] {
   margin-top: 1rem;
 }
 
+.mode-settings[hidden] {
+  display: none;
+}
+
 .mode-settings label {
   display: grid;
   gap: .3rem;
@@ -993,7 +1130,7 @@ input[aria-invalid=true] {
   padding: .45rem;
 }
 
-.mode-settings>span {
+.mode-picker>span {
   color: var(--text-soft);
   font-size: .875rem;
 }
@@ -1051,3 +1188,12 @@ input[aria-invalid=true] {
     font-size: .65rem;
   }
 }
+
+/* Each skin's signature color, shared by the gameplay cards and the podium. */
+:is(.hud-card, .podium-spot) { --player: #9aa4c0; }
+:is(.hud-card, .podium-spot)[data-skin="red"] { --player: #ff5d5d; }
+:is(.hud-card, .podium-spot)[data-skin="blue"] { --player: #4aa8ff; }
+:is(.hud-card, .podium-spot)[data-skin="green"] { --player: #6ed66b; }
+:is(.hud-card, .podium-spot)[data-skin="yellow"] { --player: #ffd23f; }
+:is(.hud-card, .podium-spot)[data-skin="purple"] { --player: #a77bff; }
+:is(.hud-card, .podium-spot)[data-skin="pink"] { --player: #ff7fc0; }

@@ -56,20 +56,40 @@ export function multiplayerScreen({
     onSubmit: (profile) => send("profile.update", profile),
     onSkin: announce,
   });
-  const editor = element("details")
-    .class("profile-editor")
-    .children(element("summary").text("Change nickname or skin"), edit.root);
+  // The profile editor opens as a dialog so the contenders panel keeps a fixed height.
+  const closeProfile = element("button").attr("type", "button")
+    .class("secondary compact").text("Close").on("click", () => profileDialog.node.close());
+  const profileDialog = element("dialog")
+    .class("profile-dialog")
+    .attr("aria-labelledby", "profile-dialog-title")
+    .children(
+      element("header").children(
+        element("div").children(
+          element("h2").attr("id", "profile-dialog-title").text("Your profile"),
+          element("p").class("muted").text("Change your nickname or character."),
+        ),
+        closeProfile,
+      ),
+      element("p").class("feedback").attr("role", "status").bindText(feedback),
+      edit.root,
+    );
+  const editProfile = element("button").attr("type", "button")
+    .class("secondary edit-profile").attr("aria-haspopup", "dialog")
+    .text("Change nickname or skin")
+    .on("click", () => { profileDialog.node.showModal(); closeProfile.focus(); });
   const playerPanel = element("section")
     .class("panel player-panel")
     .children(
       element("h2").text("The contenders"),
-      players,
-      editor,
-      element("button")
-        .attr("type", "button")
-        .class("secondary leave")
-        .text("Leave lobby")
-        .on("click", onLeave),
+      element("div").class("lobby-panel-body").child(players),
+      element("div").class("lobby-panel-foot").children(
+        editProfile,
+        element("button")
+          .attr("type", "button")
+          .class("secondary leave")
+          .text("Leave lobby")
+          .on("click", onLeave),
+      ),
     );
   const timerText = state("");
   const waitingText = state("");
@@ -85,19 +105,8 @@ export function multiplayerScreen({
       .on("click", () => send("lobby.map_select", { mapId })),
   }));
   const mapHint = element("p").class("muted");
-  const mapPanel = element("section")
-    .class("panel map-panel")
-    .children(
-      element("p").class("eyebrow").text("THE NEXT ARENA"),
-      mapName,
-      preview,
-      element("div")
-        .class("map-choices")
-        .children(...maps.map((m) => m.button)),
-      mapHint,
-      timer,
-      waiting,
-    );
+  const lobbyStatus = element("div").class("lobby-status").children(timer, waiting);
+  const mapPanel = element("section").class("panel map-panel");
   function choice(label, options) {
     const select = element("select").attr("aria-label", label);
     for (const [value, name] of options)
@@ -121,11 +130,25 @@ export function multiplayerScreen({
     .on("click", () => send("lobby.start_solo", {}));
   const aiPreview = element("div").class("player-row").children(character("relay"), element("strong").text("Relay [AI]"));
   const difficultyField = element("label").children(element("span").text("AI difficulty"), difficulty);
-  mapPanel.child(element("div").class("mode-settings").children(
-    element("span").attr("id", "game-mode-label").text("Game mode"),
-    element("div").class("mode-choices").attr("role", "group").attr("aria-labelledby", "game-mode-label")
-      .children(...modes.map((m) => m.button)),
-    difficultyField, aiPreview, soloStart));
+  const modeSettings = element("div").class("mode-settings").children(difficultyField, aiPreview, soloStart);
+  mapPanel.children(
+    element("div").class("lobby-panel-body").children(
+      element("p").class("eyebrow").text("THE NEXT ARENA"),
+      mapName,
+      preview,
+      element("div")
+        .class("map-choices")
+        .children(...maps.map((m) => m.button)),
+      mapHint,
+      lobbyStatus,
+      modeSettings,
+    ),
+    element("div").class("lobby-panel-foot mode-picker").children(
+      element("span").attr("id", "game-mode-label").text("Game mode"),
+      element("div").class("mode-choices").attr("role", "group").attr("aria-labelledby", "game-mode-label")
+        .children(...modes.map((m) => m.button)),
+    ),
+  );
   const chat = chatPanel((text) => {
     if (send("chat.send", { text })) chat.pending(text);
   });
@@ -176,6 +199,7 @@ export function multiplayerScreen({
       game.root,
       results.root,
       settings.panel,
+      profileDialog,
       element("footer").children(
         element("span").text("BOMBERMAN-DOM"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),
@@ -231,7 +255,10 @@ export function multiplayerScreen({
     const ended = !!self && latest.status === "ended";
     menu.attr("hidden", entered || !!self);
     registration.attr("hidden", !entered || !!self);
-    lobby.attr("hidden", !self || started || ended);
+    const inLobby = !!self && !started && !ended;
+    lobby.attr("hidden", !inLobby);
+    root.attr("data-lobby", inLobby);
+    if (!inLobby && profileDialog.node.open) profileDialog.node.close();
     root.attr("data-playing", started);
     // A plain attribute, not body:has(), so arena DOM changes skip body style checks.
     document.body.dataset.playing = started;
@@ -283,6 +310,8 @@ export function multiplayerScreen({
       ? JSON.stringify([self.id, self.nickname, self.skinId])
       : "";
     if (self && signatures.profile !== profileKey) {
+      // A saved profile comes back from the server as a new nickname or skin.
+      if (signatures.profile && profileDialog.node.open) profileDialog.node.close();
       edit.setProfile(self);
       join.setProfile(self);
       homeProfile = self;
@@ -292,6 +321,8 @@ export function multiplayerScreen({
       latest.players,
       currentId,
       latest.leaderId,
+      latest.mode,
+      latest.difficulty,
     ]);
     if (signatures.players !== rosterKey) {
       chat.players(latest.players, latest.leaderId);
@@ -316,6 +347,30 @@ export function multiplayerScreen({
             ),
         );
       }
+      // AI modes seat the bot instead of open rivals: Solo has no open seats,
+      // Co-Op keeps seats for up to three human teammates.
+      const mode = latest.mode ?? "ffa";
+      if (mode !== "ffa")
+        players.child(
+          element("article").class("player-row seat-ai").children(
+            character("relay"),
+            element("div").children(
+              element("strong").text("Relay [AI]"),
+              element("p").class("muted").text(`Computer rival · ${mapLabel(latest.difficulty ?? "normal")}`),
+            ),
+          ),
+        );
+      const humanSeats = mode === "solo" ? 1 : mode === "coop" ? 3 : 4;
+      for (let seat = latest.players.length; seat < humanSeats; seat++)
+        players.child(
+          element("article").class("player-row seat-empty").children(
+            element("span").class("seat-silhouette").attr("aria-hidden", true),
+            element("div").children(
+              element("strong").text(mode === "coop" ? "Waiting for teammate…" : "Waiting for player…"),
+              element("p").class("muted").text(`Seat ${seat + 1} open`),
+            ),
+          ),
+        );
       signatures.players = rosterKey;
     }
     const selected = latest.mode ?? "ffa";
@@ -325,6 +380,7 @@ export function multiplayerScreen({
       button.attr("aria-pressed", mode === selected).attr("disabled", locked);
     difficulty.node.value = latest.difficulty ?? "normal";
     difficulty.attr("disabled", locked);
+    modeSettings.attr("hidden", selected==="ffa");
     difficultyField.attr("hidden", selected==="ffa");
     aiPreview.attr("hidden", selected==="ffa");
     soloStart.attr("hidden", selected!=="solo").attr("disabled", locked || latest.playerCount!==1 || latest.status==="countdown");

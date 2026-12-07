@@ -34,6 +34,15 @@ export function fits(world, p, x, y) {
       if (solidFor(world, p, col, row)) return false;
   return true;
 }
+// How far off a lane center a player must be before a blocked move slides them
+// into the neighboring lane.
+const cornerLean = .05;
+// Whether a player centered on the lane at cross could start moving in direction.
+function laneOpen(world, p, axis, cross, direction, solid) {
+  const h = horizontal(direction);
+  return fits(world, p, h ? axis : cross, h ? cross : axis) &&
+    Math.abs(sweep(axis, cross, sign(direction) * .01, h, solid) - axis) > epsilon;
+}
 export function movePlayer(p, budget, world) {
   const direction = p.inputDirection, h = horizontal(direction);
   const solid = (x, y) => solidFor(world, p, x, y);
@@ -67,6 +76,25 @@ export function movePlayer(p, budget, world) {
       cross = aligned;
       if (h) p.y = cross; else p.x = cross;
       if (Math.abs(center - cross) > epsilon) return;
+    }
+    // Corner sliding: when the own lane is blocked straight ahead but the player
+    // leans into a neighboring lane that is open, walk sideways into it first.
+    // A centered player never slides.
+    const lean = cross - center;
+    if (Math.abs(lean) > cornerLean + epsilon && !laneOpen(world, p, axis, center, direction, solid)) {
+      const next = center + Math.sign(lean);
+      if (laneOpen(world, p, axis, next, direction, solid)) {
+        const slid = sweep(cross, axis, Math.sign(lean) * Math.min(budget, Math.abs(next - cross)), !h, solid);
+        if (Math.abs(slid - cross) > epsilon) {
+          budget -= Math.abs(slid - cross);
+          // The slide replaces any older buffered turn, so the alignment step
+          // can finish it once the lane changes.
+          p.travelDirection = "";
+          if (h) p.y = slid; else p.x = slid;
+          if (Math.abs(next - slid) > epsilon) return;
+          continue;
+        }
+      }
     }
     const moved = sweep(axis, cross, sign(direction) * budget, h, solid);
     if (h) p.x = moved; else p.y = moved;

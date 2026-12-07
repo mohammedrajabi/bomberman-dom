@@ -17,5 +17,13 @@
   {"name":"enter narrow opening from off center","x":3.5,"y":3.77,"solids":[[4,4],[4,2]],"steps":[["right",200]],"want":[3.83,3.5],"speed":3},
   {"name":"late turn realigns before entering one-tile passage","x":3.74,"y":3.5,"speed":3,"travel":"right","solids":[[4,2],[2,2]],"steps":[["up",160]],"want":[3.5,3.26]},
   {"name":"turn away from bomb along touching face","x":3.5,"y":3.5,"bomb":{"x":3,"y":2,"ownerId":"other"},"steps":[["up",100],["left",100]],"want":[3.2,3.5],"speed":3},
-  {"name":"boosted player stops flush with bottom wall","x":3.5,"y":10.5,"speed":5,"steps":[["down",800]],"want":[3.5,11.5]}
+  {"name":"boosted player stops flush with bottom wall","x":3.5,"y":10.5,"speed":5,"steps":[["down",800]],"want":[3.5,11.5]},
+  {"name":"corner slide into the open lane it leans toward","x":3.3,"y":3.5,"speed":3,"solids":[[3,4]],"steps":[["down",300]],"want":[2.5,3.6]},
+  {"name":"corner slide on a horizontal move","x":3.5,"y":3.75,"speed":3,"solids":[[4,3]],"steps":[["right",300]],"want":[3.65,4.5]},
+  {"name":"corner slide while still traveling sideways","x":3.75,"y":3.5,"speed":3,"travel":"right","solids":[[3,4]],"steps":[["down",300]],"want":[4.5,3.65]},
+  {"name":"centered player does not slide past a block","x":3.5,"y":3.5,"speed":3,"solids":[[3,4]],"steps":[["down",300]],"want":[3.5,3.5]},
+  {"name":"tiny lean does not slide","x":3.48,"y":3.5,"speed":3,"solids":[[3,4]],"steps":[["down",300]],"want":[3.48,3.5]},
+  {"name":"small lean already slides","x":3.43,"y":3.5,"speed":3,"solids":[[3,4]],"steps":[["down",400]],"want":[2.5,3.77]},
+  {"name":"no slide away from the lean or into a blocked lane","x":3.3,"y":3.5,"speed":3,"solids":[[3,4],[2,4]],"steps":[["down",300]],"want":[3.3,3.5]},
+  {"name":"corner slide stops at a bomb in the neighbor lane","x":3.3,"y":3.5,"speed":3,"solids":[[3,4]],"bomb":{"id":"b","x":2,"y":4,"ownerId":"other"},"steps":[["down",300]],"want":[3.3,3.5]}
 ]

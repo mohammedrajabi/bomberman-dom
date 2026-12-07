@@ -138,13 +138,9 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
         row.connected = player.connected;
         row.permanent = player.permanentlyDisconnected;
         row.actor.attr("data-connected", row.connected).attr("data-permanent", !!row.permanent);
-        row.status.text(
-          player.permanentlyDisconnected
-            ? "Left match"
-            : player.connected
-              ? "Connected"
-              : "Reconnecting…",
-        );
+        const state = player.permanentlyDisconnected ? "left" : player.connected ? "connected" : "reconnecting";
+        row.card.attr("data-connection", state);
+        row.status.text(state === "left" ? "Left match" : state === "reconnecting" ? "Reconnecting…" : "Connected");
       }
     }
   }
@@ -242,7 +238,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
         const key = values.join("/");
         if (row.upgradeKey !== key) {
           if (row.upgradeKey !== undefined) pulse(row.upgrades);
-          row.upgrades.text(`💣${values[0]}/${limits.bomb} 🔥${values[1]}/${limits.flame} ⚡${values[2]}/${limits.speed}`);
+          values.forEach((value, i) => row.stats[i].text(String(value)));
+          row.upgrades.attr("title", `Bombs ${values[0]}/${limits.bomb} · Flame ${values[1]}/${limits.flame} · Speed ${values[2]}/${limits.speed}`);
           row.upgrades.attr("aria-label", `Bomb capacity ${values[0]} of ${limits.bomb}, flame range ${values[1]} of ${limits.flame}, speed ${values[2]} of ${limits.speed} tiles per second`);
           row.upgradeKey = key;
         }
@@ -255,8 +252,10 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
           .attr("data-eliminated", !!player.eliminated)
           .attr("data-invincible", player.invincibleUntil > data.serverTime);
         row.lives.text(
-          player.respawning ? "Awaiting safe spawn" : player.eliminated ? "Eliminated" : `Lives: ${player.lives} / ${lifeLimit}`,
+          player.respawning ? "Awaiting safe spawn" : player.eliminated ? "Eliminated" : `${player.lives} ${player.lives === 1 ? "life" : "lives"}`,
         );
+        row.hearts.forEach((heart, i) => heart.attr("data-full", i < player.lives));
+        row.card.attr("data-out", !!player.eliminated);
         row.combat = flags;
       }
       const active = abilityKinds.filter(([key]) => player[key]);
@@ -314,26 +313,48 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
               element("span").class("character actor-sprite").attr("data-skin",player.skinId).attr("aria-hidden",true),
               element("span").class("actor-name").text(player.nickname),
             );
-          const status = element("span").class("muted");
+          // Player card: framed portrait, name and badge, lives as hearts and the
+          // three upgrade counts. Only the text and heart states change later.
+          const status = element("span").class("hud-status");
           const lives = element("span").class("life-count");
-          const upgrades = element("span").class("upgrade-count");
+          const hearts = Array.from({ length: lifeLimit }, () => element("i").class("hud-heart"));
+          const stats = ["bomb", "flame", "speed"].map(() => element("b"));
+          const upgrades = element("span").class("upgrade-count").children(
+            ...["bomb", "flame", "speed"].map((kind, i) => element("span").class("hud-stat").children(
+              element("img").attr("src", `/assets/sprites/up-${kind}.svg`).attr("alt", "").attr("width", 14).attr("height", 14),
+              stats[i],
+            )),
+          );
           const abilities = element("span").class("ability-icons");
-          hud.child(
-            element("article")
-              .attr("data-self", player.id === selfId)
-              .children(
-                character(player.skinId),
-                element("div").children(
-                  element("strong").text(name),
-                  status,
+          const self = player.id === selfId;
+          const card = element("article")
+            .class("hud-card")
+            .attr("data-self", self)
+            .attr("data-skin", player.skinId)
+            .attr("aria-label", name)
+            .children(
+              element("div").class("hud-portrait").child(character(player.skinId)),
+              element("div").class("hud-id").children(
+                element("div").class("hud-name").children(
+                  element("strong").text(player.ai ? player.nickname.replace(/\s*\[AI\]$/, "") : player.nickname),
+                  ...(self || player.ai ? [element("span").class("hud-badge").text(self ? "YOU" : "BOT")] : []),
+                ),
+                element("span").class("hud-meta").children(
+                  element("span").class("hud-dot").attr("aria-hidden", true),
+                  element("span").text(`P${rows.size + 1} · `),
                   lives,
-                  upgrades,
-                  abilities,
+                  status,
                 ),
               ),
-          );
+              element("div").class("hud-stats").children(
+                element("span").class("hud-hearts").attr("aria-hidden", true).children(...hearts),
+                upgrades,
+              ),
+              abilities,
+            );
+          hud.child(card);
           actors.child(actor);
-          rows.set(player.id, { actor, status, lives, upgrades, abilities, phase: rows.size * 137 });
+          rows.set(player.id, { actor, card, status, lives, hearts, stats, upgrades, abilities, phase: rows.size * 137 });
         }
       }
       timeline.reset(data, performance.now());

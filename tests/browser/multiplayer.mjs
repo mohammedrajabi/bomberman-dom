@@ -161,7 +161,24 @@ try {
         '].click();document.querySelector(".registration form").requestSubmit()',
     );
     await until(p, '!document.querySelector(".lobby-grid").hidden');
-    if (i === 0) { await button(p, "Frost"); await inspectSettings(p,"lobby"); }
+    if (i === 0) {
+      // Equal, screen-fit panels: four seats and a pinned footer, nothing below the fold.
+      assert.deepEqual(JSON.parse(await p.evaluate(`JSON.stringify({
+        heights:new Set([...document.querySelector(".lobby-grid").children].map(n=>Math.round(n.getBoundingClientRect().height))).size,
+        seats:document.querySelectorAll(".players .player-row").length,
+        open:document.querySelectorAll(".players .seat-empty").length,
+        fits:document.documentElement.scrollHeight<=innerHeight,
+        modes:document.querySelector(".mode-picker").getBoundingClientRect().bottom<=innerHeight})`)),
+        { heights: 1, seats: 4, open: 3, fits: true, modes: true });
+      // The profile editor is a dialog that closes once the server accepts the change.
+      for (const name of ["Ace0", "Runner0"]) {
+        await button(p, "Change nickname or skin");
+        await until(p, 'document.querySelector(".profile-dialog").open');
+        await p.evaluate(`document.querySelector("#profile-nickname").value="${name}";document.querySelector(".profile-dialog form").requestSubmit()`);
+        await until(p, `!document.querySelector(".profile-dialog").open && document.querySelector(".players").textContent.includes("${name} (you)")`);
+      }
+      await button(p, "Frost"); await inspectSettings(p,"lobby");
+    }
   }
   const [a, b, c, d] = pages;
   await a.evaluate(
@@ -325,7 +342,7 @@ try {
         await p.evaluate(
           'document.querySelector(".results-layout h1").textContent',
         ),
-        p === d ? "VICTORY" : "DEFEAT",
+        p === d ? "You win!" : "You lose",
       );
       assert.equal(await p.evaluate("qa.frames.size"), 0);
       await until(p, "qa.loops.size===1");
@@ -426,13 +443,13 @@ try {
       if(screen.root.node.querySelectorAll("[data-item-id]").length!==1) throw Error("Missing dropped item");
       screen.snapshot(pickup);
       if(screen.root.node.querySelector("[data-item-id]")) throw Error("Pickup retained");
-      const hud=screen.root.node.querySelector(".upgrade-count").textContent;
+      const hud=screen.root.node.querySelector(".upgrade-count").getAttribute("aria-label");
       screen.reset();screen.root.remove();return hud;
     })()`);
     const player = replay[2].players[0];
     assert.equal(
       hud,
-      `💣${player.bombCapacity}/5 🔥${player.flameRange}/6 ⚡${player.speed}/5`,
+      `Bomb capacity ${player.bombCapacity} of 5, flame range ${player.flameRange} of 6, speed ${player.speed} of 5 tiles per second`,
     );
   }
   console.log("Two Chrome clients synchronized a seeded Go power-up replay.");

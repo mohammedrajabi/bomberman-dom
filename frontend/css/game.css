@@ -93,40 +93,170 @@ body[data-playing="true"]::before {
   flex: none;
 }
 
-.game-hud article>div {
-  min-width: 0;
-  flex: 1;
-}
-
-.game-hud article {
-  display: flex;
+/* Player cards: portrait framed in the skin color, name and badge, then
+   hearts and upgrade counts, with a color bar along the bottom edge. */
+.hud-card {
+  background: var(--panel-2);
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: .6rem;
-  padding: .3rem .55rem;
-  border: 1px solid var(--panel-border);
-  border-left-width: 3px;
+  gap: .45rem .6rem;
   min-width: 0;
+  padding: .55rem .6rem .7rem;
+  border: 1px solid var(--panel-border);
   line-height: 1.3;
 }
 
-.game-hud .ability-icons:empty {
-  display: none;
+.hud-card::after {
+  content: "";
+  position: absolute;
+  inset: auto -1px -1px;
+  height: 3px;
+  background: var(--player);
 }
 
-.game-hud article[data-self="true"] {
+.hud-card[data-self="true"] {
   border-color: var(--accent);
 }
 
-.game-hud strong,
-.game-hud span {
-  display: block;
-  font-size: .875rem;
-  overflow-wrap: anywhere;
+.hud-card[data-out="true"] {
+  opacity: .55;
 }
 
-.game-hud .character {
-  width: 24px;
-  height: 32px;
+.hud-portrait {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--player);
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 2px var(--shadow);
+}
+
+.hud-portrait .character {
+  width: 30px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+.hud-id {
+  display: grid;
+  gap: .3rem;
+  min-width: 0;
+}
+
+.hud-name {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+}
+
+.hud-name strong {
+  min-width: 0;
+  overflow: hidden;
+  font: .625rem/1.4 var(--pixel);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hud-badge {
+  flex: none;
+  padding: .1rem .3rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: .5rem/1.4 var(--pixel);
+}
+
+.hud-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: .75rem;
+}
+
+.hud-meta span {
+  white-space: pre;
+}
+
+.hud-dot {
+  width: 8px;
+  height: 8px;
+  margin-right: .35rem;
+  border-radius: 50%;
+  background: var(--player);
+}
+
+.hud-card .life-count {
+  color: var(--muted);
+}
+
+.hud-status {
+  color: var(--warn);
+}
+
+.hud-status::before {
+  content: " · ";
+}
+
+.hud-card[data-connection="connected"] .hud-status,
+.hud-card:not([data-connection]) .hud-status {
+  display: none;
+}
+
+.hud-stats {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.hud-hearts {
+  display: flex;
+  gap: 3px;
+}
+
+.hud-heart {
+  width: 14px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%234a3486' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3C/svg%3E") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.hud-heart[data-full="true"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff4f6d' d='M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'/%3E%3Cpath fill='%23ffb3c1' d='M1 1h1v1H1z'/%3E%3C/svg%3E");
+}
+
+.hud-card .upgrade-count {
+  display: flex;
+  gap: .55rem;
+}
+
+.hud-stat {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
+}
+
+.hud-stat img {
+  image-rendering: pixelated;
+}
+
+.hud-stat b {
+  color: #ffb03a;
+  font: .625rem/1 var(--pixel);
+}
+
+.hud-card .ability-icons {
+  grid-column: 1 / -1;
+}
+
+.hud-card .ability-icons:empty {
+  display: none;
 }
 
 .game-arena {
@@ -357,7 +487,7 @@ body[data-playing="true"]::before {
   }
 
   .game-hud {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   }
 
   .game-layout .chat-panel {
@@ -441,22 +571,6 @@ body[data-playing="true"]::before {
   .game-actor[data-pose="step-b"] .actor-sprite {
     background-position-x: calc((var(--facing) + 2) * 100% / 11);
   }
-}
-
-.game-hud article {
-  background: var(--panel-2);
-  border-radius: 2px;
-}
-
-.game-hud strong {
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.game-hud .life-count {
-  font-weight: 700;
 }
 
 .game-layout[data-online="false"] .game-controls {

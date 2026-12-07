@@ -122,7 +122,7 @@ test("results synchronize the player lineup and votes, allow withdrawal and exit
   );
   screen.refreshTime(22000);
   assert.equal(play.attrs["aria-pressed"], false);
-  assert.equal(nodes.find((n) => n.tag === "h1").content, "DRAW");
+  assert.equal(nodes.find((n) => n.tag === "h1").content, "Draw!");
   assert.ok(timer.content.includes("19s"));
   const roster = ["self", "blue", "green", "yellow"].map((id, i) => ({
     id,
@@ -133,7 +133,7 @@ test("results synchronize the player lineup and votes, allow withdrawal and exit
     screen.update(result, "self", ready, players.length, true, 21000, players);
   const cards = () =>
     descendants(screen.root.node).filter(
-      (node) => node.attrs.role === "listitem",
+      (node) => node.attrs.role === "listitem" && "data-player-id" in node.attrs,
     );
   show([]);
   const original = cards();
@@ -164,4 +164,15 @@ test("results synchronize the player lineup and votes, allow withdrawal and exit
   assert.equal(cards()[1], original[1]);
   show(["blue"], roster.slice(0, 2));
   assert.equal(cards().length, 2);
+  // Solo is one human against the AI, so it reads as a personal result; only
+  // Co-Op is a team result.
+  const title = () => descendants(screen.root.node).find((n) => n.tag === "h1").content;
+  for (const [mode, winningSide, expected] of [
+    ["solo", "humans", "You win!"], ["solo", "ai", "You lose"],
+    ["coop", "humans", "Team wins!"], ["coop", "ai", "AI wins"],
+  ]) {
+    screen.update({ ...result, matchId: mode + winningSide, mode, difficulty: "normal", winningSide,
+      winnerId: winningSide === "humans" ? "self" : "self/ai" }, "self", [], 1, true, 0);
+    assert.equal(title(), expected, `${mode} ${winningSide}`);
+  }
 });

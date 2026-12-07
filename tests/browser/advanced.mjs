@@ -206,7 +206,7 @@ try {
   await phase("life");
   await all("qa.state.players[0].lives===4");
   await all(
-    'document.querySelector(".game-hud .life-count").textContent==="Lives: 4 / 5"',
+    'document.querySelector(".game-hud .life-count").textContent==="4 lives"',
   );
 
   await phase("detonate");
