@@ -1,5 +1,5 @@
 import { element, state } from "../../framework/index.js";
-import { character } from "../components/characters.js";
+import { character, recordMatch, unlockSkin, skins } from "../components/characters.js";
 import { profileForm } from "../components/profile.js";
 import { chatPanel } from "../components/chat.js";
 import { gameScreen } from "./game.js";
@@ -207,6 +207,14 @@ export function multiplayerScreen({
     if (!training || !world || !lesson || lesson.done || guide.mode !== "card") return hints.clear();
     hints.show(planHint(lesson.id, { ...world, target: lesson.target }));
   }
+  // New characters show up in both skin pickers at once, with a banner.
+  function announceUnlocks(ids) {
+    join.refreshUnlocks();
+    edit.refreshUnlocks();
+    if (!ids.length) return;
+    const names = ids.map((id) => skins.find((skin) => skin.id === id).name).join(" and ");
+    feedback.set(`New character unlocked: ${names}! Pick ${ids.length > 1 ? "them" : "it"} in your profile.`);
+  }
   function startTutorial() {
     if (!online || !send("tutorial.start", { skinId: homeProfile?.skinId ?? "red" })) return;
     training = true;
@@ -365,6 +373,7 @@ export function multiplayerScreen({
     if (ended && latest.result && soundedResult !== latest.result.matchId) {
       soundedResult = latest.result.matchId;
       if (!latest.result.draw) audio.play(latest.result.winningSide === "humans" || latest.result.winnerId === currentId ? "victory" : "defeat");
+      announceUnlocks(recordMatch(latest.result, currentId));
     }
     count.text(`${latest.playerCount} / 4 PLAYERS`);
     joinNotice.text(
@@ -527,6 +536,8 @@ export function multiplayerScreen({
       if (!training) return;
       lesson = state;
       const fresh = guide.show(state);
+      // Reaching Master Lin's last scene completes the tutorial.
+      if (fresh && state.wait === "finish") announceUnlocks(unlockSkin("lin") ? ["lin"] : []);
       if (!fresh && state.done) audio.play("join");
       // The control bar's button is the only way out; after the last lesson
       // it returns to the main menu.

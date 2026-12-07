@@ -117,9 +117,12 @@ func (m *Manager) find(peer Peer) *member {
 	return nil
 }
 
+// "lin", "reboot" and "jack" are cosmetics the client unlocks (tutorial, a
+// Hard Solo win, 100 crates); the server treats them like any other skin,
+// one owner per lobby.
 func validSkin(id string) bool {
 	switch id {
-	case "red", "blue", "green", "yellow", "purple", "pink":
+	case "red", "blue", "green", "yellow", "purple", "pink", "lin", "reboot", "jack":
 		return true
 	}
 	return false
@@ -130,7 +133,7 @@ func (m *Manager) validateProfile(nickname, skin string, self *member) (string, 
 		return "invalid_nickname", "Nickname must contain 2–16 characters without control characters."
 	}
 	if !validSkin(skin) {
-		return "invalid_skin", "Choose one of the six available skins."
+		return "invalid_skin", "Choose one of the available skins."
 	}
 	for _, p := range m.players {
 		if p == self {

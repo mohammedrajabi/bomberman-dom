@@ -407,3 +407,18 @@ func TestUnicodeNicknameLengthAndTrim(t *testing.T) {
 		t.Fatal("nickname not trimmed or Unicode length rejected")
 	}
 }
+
+func TestUnlockableSkinsFollowSkinRules(t *testing.T) {
+	for _, skin := range []string{"lin", "reboot", "jack"} {
+		m := New()
+		owner := &testPeer{}
+		command(m, owner, "session.join", map[string]string{"nickname": "Owner", "skinId": skin}, epoch)
+		if state := stateOf(m, epoch); len(state.Players) != 1 || state.Players[0].SkinID != skin {
+			t.Fatalf("%s skin not accepted: %+v", skin, state.Players)
+		}
+		// Like every skin, only one player in the lobby may wear it.
+		other := &testPeer{}
+		command(m, other, "session.join", map[string]string{"nickname": "Copycat", "skinId": skin}, epoch)
+		checkCode(t, other, "session.rejected", "skin_taken")
+	}
+}

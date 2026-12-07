@@ -292,7 +292,7 @@ func (m *Manager) sendStep(s *learnerSession) {
 
 func validSkin(id string) bool {
 	switch id {
-	case "red", "blue", "green", "yellow", "purple", "pink":
+	case "red", "blue", "green", "yellow", "purple", "pink", "lin", "reboot", "jack":
 		return true
 	}
 	return false

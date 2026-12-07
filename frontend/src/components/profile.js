@@ -62,6 +62,7 @@ export function profileForm({ editing = false, onSubmit, onSkin = () => {} }) {
         catch { /* Keep the current form values in memory. */ }
       }
     },
+    refreshUnlocks: () => picker.refreshUnlocks(),
     update(players, selfId, locked, editable = false) {
       picker.update(players, selfId, locked && !editable);
       submit.attr("disabled", locked);

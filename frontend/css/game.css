@@ -559,6 +559,16 @@ body[data-playing="true"]::before {
   --row: 100%;
 }
 
+/* Unlockable skins each have a one-row sheet with the same 12-frame layout. */
+.actor-sprite:is([data-skin="lin"], [data-skin="reboot"], [data-skin="jack"]) {
+  --row: 0%;
+  background-size: 1200% 100%;
+}
+
+.actor-sprite[data-skin="lin"] { background-image: url("../assets/sprites/lin-actor.svg"); }
+.actor-sprite[data-skin="reboot"] { background-image: url("../assets/sprites/reboot-actor.svg"); }
+.actor-sprite[data-skin="jack"] { background-image: url("../assets/sprites/jack-actor.svg"); }
+
 .game-actor[data-direction="up"] .actor-sprite {
   --facing: 3;
 }

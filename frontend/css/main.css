@@ -605,6 +605,18 @@ summary {
   color: #ff96d5;
 }
 
+.chat-meta strong[data-skin="lin"] {
+  color: #f0d08c;
+}
+
+.chat-meta strong[data-skin="reboot"] {
+  color: #4fe6da;
+}
+
+.chat-meta strong[data-skin="jack"] {
+  color: #f0a060;
+}
+
 .chat-leader {
   margin-right: .35em;
   color: var(--accent);
@@ -784,6 +796,10 @@ body::before {
   .multiplayer::after {
     animation: none;
   }
+
+  .skin-lock {
+    transition: none;
+  }
 }
 
 .field-error {
@@ -803,6 +819,82 @@ input[aria-invalid=true] {
 .skin-card:hover:not(:disabled),
 .map-choices button:hover:not(:disabled) {
   border-color: var(--cyan);
+}
+
+/* Unlockable skins: a gold-framed row under the six standard skins. */
+.skin-card[data-unlockable="true"] {
+  position: relative;
+  border-color: #b8901c;
+  /* The hint's text scales with the card's own width (cqi units). */
+  container-type: inline-size;
+}
+
+/* Crate progress for Jack while he is locked. */
+.skin-progress {
+  width: 80%;
+  height: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.skin-progress[hidden] {
+  display: none;
+}
+
+.skin-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.skin-card[data-locked="true"] {
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+/* Locked: a dark silhouette and a "Locked" label until he is earned. */
+.skin-card[data-locked="true"] .character {
+  filter: brightness(0) drop-shadow(0 0 4px #ffd23f80);
+  opacity: .8;
+}
+
+/* Unlock hint: one sentence over the locked card on hover or focus, never
+   over other cards. */
+.skin-lock {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  padding: .35rem .45rem;
+  /* Shrinks on narrow cards, so the sentence always fits inside the card. */
+  font-size: clamp(.55rem, 12cqi, .85rem);
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-align: center;
+  color: var(--accent);
+  background: #0b0620;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s ease-out;
+}
+
+/* Longer hints (Jack's includes his crate count) get a smaller size. */
+.skin-lock[data-long="true"] {
+  font-size: clamp(.5rem, 10cqi, .8rem);
+}
+
+.skin-lock[hidden] {
+  display: none;
+}
+
+.skin-card:hover .skin-lock,
+.skin-card:focus-visible .skin-lock {
+  opacity: 1;
 }
 
 .skin-card[aria-pressed=true] .skin-availability {
@@ -1197,3 +1289,6 @@ input[aria-invalid=true] {
 :is(.hud-card, .podium-spot)[data-skin="yellow"] { --player: #ffd23f; }
 :is(.hud-card, .podium-spot)[data-skin="purple"] { --player: #a77bff; }
 :is(.hud-card, .podium-spot)[data-skin="pink"] { --player: #ff7fc0; }
+:is(.hud-card, .podium-spot)[data-skin="lin"] { --player: #e6c27a; }
+:is(.hud-card, .podium-spot)[data-skin="reboot"] { --player: #22d3c5; }
+:is(.hud-card, .podium-spot)[data-skin="jack"] { --player: #d9894a; }
