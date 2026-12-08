@@ -949,6 +949,41 @@
 
 /* Opening 3-2-1-GO. Centered over the arena; each step is a fresh node so the
    pop-in replays. Only transform and opacity animate. */
+/* Verdict over the arena while the deciding blast plays out. It appears a
+   beat late so the final elimination is seen first. */
+.match-finale {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.match-finale[hidden] {
+  display: none;
+}
+
+.match-finale span {
+  padding: .4em .7em;
+  color: #ffd23f;
+  font: calc(var(--tile) * .8)/1 var(--pixel);
+  text-shadow: 3px 3px 0 #1a0f3a;
+  background: #0b0620cc;
+  border: 3px solid #ffd23f;
+  animation: finale-in .5s .7s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+
+@keyframes finale-in {
+  from { opacity: 0; transform: scale(.6); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .match-finale span {
+    animation: finale-in .01s .7s both;
+  }
+}
+
 .start-countdown {
   position: absolute;
   inset: 0;

@@ -39,7 +39,11 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
     onStep: (step) => { if (visible && !ended) callout(step === "go" ? "count-go" : `count-${step}`); },
   });
   let countingIn = false;
-  arena.children(suddenBanner, suddenNotice, countIn.root, countIn.notice);
+  // Match over: the final blast plays out under a short verdict before the
+  // results screen takes over.
+  const verdict = element("span");
+  const finale = element("div").class("match-finale").attr("hidden", true).attr("role", "status").child(verdict);
+  arena.children(suddenBanner, suddenNotice, countIn.root, countIn.notice, finale);
   let bannerTimer;
   function showSuddenDeath() {
     suddenNotice.text("Sudden death! Walls are closing in.");
@@ -199,7 +203,9 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
   const canMove = () => !awaitingSpawn && !eliminated && !ended && !countingIn;
 
   function reconcile() {
-    const animate = visible && online && ready && !ended;
+    // Animations keep running after the end so the deciding blast and the
+    // last elimination play out; a hidden screen still pauses them.
+    const animate = visible && online && ready;
     if (liveDisplay !== animate) {
       liveDisplay = animate;
       root.attr("data-online", animate);
@@ -328,6 +334,7 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       selfId = id;
       if (matchId !== data.id) {
         notifications.clear();
+        finale.attr("hidden", true);
         matchId = data.id;
         rows = new Map();
         tiles.clear();
@@ -459,7 +466,13 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       else clock.stop();
     },
     focus() { if (visible && !settingsOpen) arena.focus(); },
+    // Shows the verdict over the arena while the last moments play out.
+    finish(text) {
+      finale.attr("hidden", !text);
+      verdict.text(text ?? "");
+    },
     reset() {
+      finale.attr("hidden", true);
       notifications.clear();
       clearTimeout(bannerTimer);
       suddenBanner.attr("hidden", true);

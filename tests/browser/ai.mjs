@@ -76,7 +76,10 @@ try {
  for(const p of pages){
   await until(p,'!!window.outcome');
   assert.equal(await p.evaluate("outcome.matchId"),initial.id);
-  assert.ok(await p.evaluate('document.querySelector(".results-panel").innerText.includes("Return to Lobby")'));
+  // The arena stays up under a verdict so the deciding blast is seen, then results.
+  const finale=await p.evaluate('[!document.querySelector(".match-finale").hidden,!document.querySelector(".game-layout").hidden,document.querySelector(".match-finale").textContent]');
+  if(finale[1])assert.ok(finale[0]&&/wins!|Draw!/.test(finale[2]),"verdict shown over the arena: "+finale);
+  await until(p,'!document.querySelector(".results-panel").closest("[hidden]") && document.querySelector(".results-panel").innerText.includes("Return to Lobby")');
   await p.evaluate('document.querySelector(".result-actions button").click()');
  }
  for(const p of pages)await until(p,'!document.querySelector(".lobby-grid").hidden');

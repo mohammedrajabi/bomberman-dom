@@ -334,11 +334,39 @@ export function multiplayerScreen({
       `${latest.connectedCount} connected / ${latest.playerCount} reserved · ${required}`,
     );
   }
+  // How long the arena stays up after the deciding hit, before results.
+  const finaleMs = 2200;
+  let finale = { id: "", until: 0 };
+  function verdict(result) {
+    if (result.draw || result.winningSide === "draw") return "Draw!";
+    if (result.winningSide) return result.winningSide === "humans" ? "You win!" : "Relay wins!";
+    if (result.winnerId === currentId) return "You win!";
+    const winner = result.standings?.find((s) => s.id === result.winnerId);
+    return winner ? `${winner.nickname} wins!` : "Match over!";
+  }
+  // True while a just-finished match is still showing its final moments.
+  // Results already older than the finale (after a refresh) skip it.
+  function finaleFor(result) {
+    if (!result) return false;
+    if (finale.id !== result.matchId) {
+      const age = Date.now() + offset - result.endedAt;
+      const left = finaleMs - Math.max(0, age);
+      finale = { id: result.matchId, until: performance.now() + Math.max(0, left) };
+      if (left > 0) {
+        game.finish(verdict(result));
+        setTimeout(render, left);
+      }
+    }
+    return performance.now() < finale.until;
+  }
   function render() {
     if (!latest) return;
     const self = latest.players.find((p) => p.id === currentId);
-    const started = !!self && latest.status === "started" || training;
-    const ended = !!self && latest.status === "ended" && !training;
+    const over = !!self && latest.status === "ended" && !training;
+    // A fresh result first holds the arena so everyone sees the last blast.
+    const holding = over && finaleFor(latest.result);
+    const started = !!self && latest.status === "started" || training || holding;
+    const ended = over && !holding;
     menu.attr("hidden", entered || !!self || training);
     registration.attr("hidden", !entered || !!self || training);
     const inLobby = !!self && !started && !ended && !training;
