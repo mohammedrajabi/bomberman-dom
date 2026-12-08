@@ -364,7 +364,7 @@ try {
     }
     const voteDeadline=await a.evaluate("qa.lobby.rematchDeadline");
     for(const p of pages) assert.equal(await p.evaluate("qa.lobby.rematchDeadline"),voteDeadline);
-    assert.equal(voteDeadline,await a.evaluate("qa.lobby.result.endedAt+20000"));
+    assert.equal(voteDeadline,await a.evaluate("qa.lobby.result.endedAt+22200"));
     if(round===1) {
       await button(a,"Play Again");
       await Promise.all(pages.map(p=>until(p,'document.querySelector(".rematch-votes").textContent.includes("1 / 4")')));

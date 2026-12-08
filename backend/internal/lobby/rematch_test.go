@@ -36,7 +36,7 @@ func TestRematchVoteCountsAndReset(t *testing.T) {
 			// A newly generated map must restore the guaranteed spawn route.
 			m.game.Arena.Tiles[game.Columns+1] = game.Block
 			deadline := m.rematchDeadline
-			if deadline.UnixMilli() != old.Result.EndedAt+RematchPeriod.Milliseconds() {
+			if deadline.UnixMilli() != old.Result.EndedAt+(FinalePeriod+RematchPeriod).Milliseconds() {
 				t.Fatal("wrong deadline")
 			}
 			for i := 0; i < votes; i++ {

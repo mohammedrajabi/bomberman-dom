@@ -12,6 +12,7 @@ import { countCalls } from "../components/start-countdown.js";
 import { tutorialGuide, tutorialClips } from "../components/tutorial-guide.js";
 import { tutorialHints } from "../components/tutorial-hints.js";
 import { planHint, cellOf } from "../game/tutorial-route.js";
+import { finaleDelay } from "../game/finale.js";
 
 const mapLabel = (mapId) => mapId[0].toUpperCase() + mapId.slice(1);
 
@@ -334,9 +335,8 @@ export function multiplayerScreen({
       `${latest.connectedCount} connected / ${latest.playerCount} reserved · ${required}`,
     );
   }
-  // How long the arena stays up after the deciding hit, before results.
-  const finaleMs = 2200;
-  let finale = { id: "", until: 0 };
+  let finale = { id: "", until: 0, waiting: false, hidden: false };
+  let pageVisible = true;
   function verdict(result) {
     if (result.draw || result.winningSide === "draw") return "Draw!";
     if (result.winningSide) return result.winningSide === "humans" ? "You win!" : "Relay wins!";
@@ -345,19 +345,21 @@ export function multiplayerScreen({
     return winner ? `${winner.nickname} wins!` : "Match over!";
   }
   // True while a just-finished match is still showing its final moments.
-  // Results already older than the finale (after a refresh) skip it.
+  // A hidden tab paints nothing, so its finale waits until the tab is shown.
   function finaleFor(result) {
     if (!result) return false;
-    if (finale.id !== result.matchId) {
-      const age = Date.now() + offset - result.endedAt;
-      const left = finaleMs - Math.max(0, age);
-      finale = { id: result.matchId, until: performance.now() + Math.max(0, left) };
+    if (finale.id !== result.matchId)
+      finale = { id: result.matchId, until: 0, waiting: true, hidden: !pageVisible };
+    if (finale.waiting && pageVisible) {
+      finale.waiting = false;
+      const left = finaleDelay(Date.now() + offset - result.endedAt, !finale.hidden);
+      finale.until = performance.now() + left;
       if (left > 0) {
         game.finish(verdict(result));
         setTimeout(render, left);
       }
     }
-    return performance.now() < finale.until;
+    return finale.waiting || performance.now() < finale.until;
   }
   function render() {
     if (!latest) return;
@@ -525,7 +527,12 @@ export function multiplayerScreen({
       render();
       if (homeProfile) join.setProfile(homeProfile);
     },
-    setPageActive(value) { if (value) fps.start(); else fps.stop(); },
+    setPageActive(value) {
+      if (value) fps.start(); else fps.stop();
+      const shown = value && !pageVisible;
+      pageVisible = value;
+      if (shown) render();
+    },
     startGame(data, id) {
       game.start(data, id);
     },
@@ -583,9 +590,10 @@ export function multiplayerScreen({
     },
     update(value, id) {
       const joined = online && id && latest && value.players.some(p => !latest.players.some(old => old.id === p.id));
+      // game.ended reuses the last lobby state, whose serverTime is stale.
+      if (value.serverTime !== latest?.serverTime) offset = value.serverTime - Date.now();
       latest = value;
       currentId = id;
-      offset = value.serverTime - Date.now();
       render();
       if (joined && !latest.match) audio.play("join");
     },

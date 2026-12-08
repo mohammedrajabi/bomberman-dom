@@ -66,3 +66,15 @@ test("a finished match keeps animating under a verdict instead of freezing", asy
   screen.reset();
   assert.equal(finale.attrs.hidden, true, "the verdict never leaks into the next match");
 });
+
+// Regression: a tab that was hidden at the deciding hit (a second player's or
+// a spectator's tab) painted nothing during the finale, then jumped straight
+// to results when shown. Its finale now starts once it becomes visible.
+test("the finale waits for a hidden tab and skips stale results", async () => {
+  const { finaleDelay, finaleMs, revealWindowMs } = await import("../frontend/src/game/finale.js");
+  assert.equal(finaleDelay(40, true), finaleMs - 40, "a live result runs the rest of the finale");
+  assert.equal(finaleDelay(-500, true), finaleMs, "clock skew never lengthens it");
+  assert.equal(finaleDelay(finaleMs + 1, true), 0, "a refresh after the end goes straight to results");
+  assert.equal(finaleDelay(4000, false), finaleMs, "a tab shown soon after the end gets the whole finale");
+  assert.equal(finaleDelay(revealWindowMs, false), 0, "a tab shown much later goes straight to results");
+});

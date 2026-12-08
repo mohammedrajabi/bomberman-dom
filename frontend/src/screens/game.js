@@ -218,7 +218,8 @@ export function gameScreen({ send, onLeave, preferences = createGamePreferences(
       controlHint.set(nextHint);
       arena.attr("aria-label", "Game arena. " + nextHint);
     }
-    const active = animate && !eliminated;
+    // Controls stop at the end; only the animations play on.
+    const active = animate && !eliminated && !ended;
     if (animate && !running) {
       running = true;
       still = reducedMotion.matches;

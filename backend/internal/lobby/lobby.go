@@ -22,6 +22,10 @@ const (
 	ChatInterval    = 750 * time.Millisecond // Minimum time between a player's chat messages to prevent spam.
 )
 
+// FinalePeriod is how long clients keep the arena up after the deciding hit
+// (finaleMs in frontend/src/game/finale.js); the rematch vote starts after it.
+const FinalePeriod = 2200 * time.Millisecond
+
 // StartCountIn is the in-arena 3-2-1 before players can act. Tests that are
 // not about the countdown set it to zero.
 var StartCountIn = 3 * time.Second
@@ -405,7 +409,7 @@ func (m *Manager) advance(now time.Time) bool {
 			return changed
 		}
 		if m.rematchDeadline.IsZero() {
-			m.rematchDeadline = time.UnixMilli(m.game.Result().EndedAt).Add(RematchPeriod)
+			m.rematchDeadline = time.UnixMilli(m.game.Result().EndedAt).Add(FinalePeriod + RematchPeriod)
 			changed = true
 		}
 		if len(m.players) < 2 || !now.Before(m.rematchDeadline) || m.allReturned() {
@@ -649,7 +653,7 @@ func (m *Manager) publishGame(now time.Time, snapshot bool) {
 	if announce {
 		m.resultAnnounced = true
 		if m.mode == "ffa" {
-			m.rematchDeadline = time.UnixMilli(result.EndedAt).Add(RematchPeriod)
+			m.rematchDeadline = time.UnixMilli(result.EndedAt).Add(FinalePeriod + RematchPeriod)
 		}
 		m.sendPlayers("game.ended", result)
 		m.broadcast(now)
