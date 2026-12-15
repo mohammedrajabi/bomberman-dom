@@ -44,6 +44,15 @@ const cues = {
     { wave: "noise", from: 7000, to: 1200, at: 0.19, dur: 0.3, vol: 0.7, smooth: 0.4, decay: 2 },
     ...line([96, 100, 103], 0.04, { wave: "tri", vol: 0.3, vibrato: [9, 0.02] }, 0.24),
   ] },
+  // Notices: a falling two-note alert for errors, a soft rising blip otherwise.
+  "notice.error": { peak: 0.45, echo: [0.08, 0.18], layers: line([76, 70], 0.08, { wave: "pulse", duty: 0.25 }) },
+  "notice.info": { peak: 0.35, echo: [0.08, 0.18], layers: line([79, 86], 0.05, { wave: "tri" }) },
+  // New character: a bright fanfare before the announcer says the name.
+  "skin.unlocked": { peak: 0.75, echo: [0.14, 0.3], layers: [
+    ...line([72, 76, 79, 84, 0, [88, 3]], 0.08, { wave: "pulse", duty: 0.25 }),
+    ...line([48, 55, [60, 4]], 0.16, { wave: "tri", vol: 0.8 }),
+    { wave: "noise", from: 9000, to: 3000, at: 0.4, dur: 0.35, vol: 0.25, smooth: 0.4, decay: 2 },
+  ] },
   "bomb.placed": { peak: 0.6, layers: [
     { wave: "sine", from: 190, to: 70, dur: 0.13, decay: 2 },
     { wave: "noise", from: 9000, at: 0.02, dur: 0.18, vol: 0.3, smooth: 0.6, decay: 1.5 },

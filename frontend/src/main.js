@@ -2,11 +2,17 @@ import { state } from "../framework/index.js";
 import { createSocketClient } from "./net/websocket.js";
 import { multiplayerScreen } from "./screens/multiplayer.js";
 import { createAudio } from "./audio/audio.js";
+import { createNotices } from "./components/notices.js";
 
 const status = state("Connecting…");
 const detail = state("Opening a connection to the server.");
-const feedback = state("");
 const audio = createAudio();
+const notices = createNotices({ sound: (name) => audio.play(name) });
+// Refusals the profile form shows on its own fields instead of a notice.
+const profileCodes = ["nickname_taken", "invalid_nickname", "skin_taken", "invalid_skin"];
+// True while a "connection lost" notice is up, so retries do not repeat it.
+let connectionNotice = false;
+let wasOnline = false;
 const storageKey = "bomberman.session";
 let token = "";
 try {
@@ -37,7 +43,8 @@ const client = createSocketClient({
   onExpired(reason) {
     saveToken("");
     selfId = "";
-    feedback.set(reason);
+    connectionNotice = false;
+    notices.error(reason, { key: "connection" });
     screen?.update(latest, selfId);
   },
   onStatus(value, publicSocket = false) {
@@ -45,9 +52,18 @@ const client = createSocketClient({
     const connected = publicSocket || value === "Connected" || value === "Reconnected";
     screen?.setOnline(connected);
     if (connected) {
+      if (connectionNotice) notices.success("You are connected again.", { key: "connection" });
+      connectionNotice = false;
+      wasOnline = true;
       ping();
       if (value === "Connected") client.send("lobby.watch");
     } else {
+      if (value === "Connection lost" && !connectionNotice) {
+        connectionNotice = true;
+        notices.error(wasOnline
+          ? token ? "Connection lost. Trying to reconnect so you can keep your spot…" : "Connection lost. Trying to reconnect…"
+          : "Can't reach the game server. Retrying…", { key: "connection", title: "Connection problem" });
+      }
       joining = false;
       clearTimeout(pingTimer);
       pendingPing = false;
@@ -70,17 +86,20 @@ const client = createSocketClient({
       selfId = message.payload.playerId;
       if (status.get() === "Session expired") status.set("Connected");
       saveToken(message.payload.token);
-      feedback.set("");
+      notices.dismiss("session");
+      notices.dismiss("server");
     } else if (message.type === "session.rejected") {
       joining = false;
-      feedback.set(message.payload.message);
+      if (!(profileCodes.includes(message.payload.code) && screen.profileRejected(message.payload.code, message.payload.message)))
+        notices.error(message.payload.message, { key: "session" });
     } else if (message.type === "session.left") {
       selfId = "";
       saveToken("");
-      feedback.set(
+      notices.info(
         message.payload.reason === "rematch_not_joined"
           ? "The rematch vote has ended. Choose your nickname and skin to join again."
           : "You left the session. Your skin and slot are available again.",
+        { key: "session" },
       );
       screen.update(latest, selfId);
       screen.showHome();
@@ -116,7 +135,7 @@ const client = createSocketClient({
       latest = { ...latest, status: "ended", result: message.payload };
       screen.update(latest, selfId);
     } else if (message.type === "server.error") {
-      // Expected placement rejections should not open the feedback banner.
+      // Expected placement rejections stay silent: no notice.
       if (["bomb_capacity", "bomb_tile_occupied", "invalid_bomb_tile", "bomb_rate_limited", "respawning", "no_active_bomb", "detonate_rate_limited", "match_starting", "match_ended"].includes(message.payload.code))
         return;
       joining = false;
@@ -124,10 +143,8 @@ const client = createSocketClient({
         screen.gameInputRejected();
       if (["invalid_chat", "rate_limited"].includes(message.payload.code))
         screen.chat.error(message.payload.message);
-      else
-        feedback.set(
-          message.payload.message ?? "The server rejected the message.",
-        );
+      else if (!(profileCodes.includes(message.payload.code) && screen.profileRejected(message.payload.code, message.payload.message)))
+        notices.error(message.payload.message ?? "The server rejected the message.", { key: "server" });
     }
   },
   onError(message) {
@@ -147,7 +164,12 @@ function saveToken(value) {
 
 function send(type, payload = {}) {
   if (type === "session.join" && joining) return false;
-  feedback.set("");
+  // A new join or profile attempt replaces the last refusal.
+  if (type === "session.join" || type === "profile.update") {
+    notices.dismiss("session");
+    notices.dismiss("server");
+    screen?.clearProfileErrors();
+  }
   const sent = client.send(type, payload);
   if (sent && type === "session.join") joining = true;
   return sent;
@@ -169,7 +191,7 @@ function ping() {
 screen = multiplayerScreen({
   status,
   detail,
-  feedback,
+  notices,
   send,
   audio,
   returning: !!token,

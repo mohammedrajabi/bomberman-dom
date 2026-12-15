@@ -28,7 +28,7 @@ try {
   await until(page,'!document.querySelector(".lobby-grid").hidden');
   if(i===0){
    await page.evaluate(`document.querySelector('.mode-choices button[data-mode="${mode}"]').click()`);
-   await until(page,'!document.querySelector(".mode-settings .player-row").hidden');
+   await until(page,'!document.querySelector(".mode-settings").hidden');
    // The contenders seat the AI rival; Solo leaves no open seats, Co-Op waits for teammates.
    await until(page,'!!document.querySelector(".players .seat-ai")');
    assert.equal(await page.evaluate('document.querySelectorAll(".players .seat-empty").length'),mode==="solo"?0:2);
@@ -36,7 +36,15 @@ try {
   }
  }
  const lead=pages[0];
- if(mode==="solo")await lead.evaluate('document.querySelector(".mode-settings > button").click()');
+ // Regression: the Start button once sat below the fold of a scrolling panel.
+ // The lineup lobby fits the screen: seats on the stage, Start in the side column.
+ assert.deepEqual(await lead.evaluate(`(()=>{
+   const side=document.querySelector(".lobby-side"),start=document.querySelector(".lobby-start");
+   return [document.documentElement.scrollHeight<=innerHeight,side.scrollHeight<=side.clientHeight+1,
+     !start.hidden===(${JSON.stringify(mode)}==="solo"),start.hidden||start.getBoundingClientRect().bottom<=innerHeight,
+     document.querySelectorAll(".players .seat-figure").length===document.querySelectorAll(".players .player-row").length];
+ })()`),[true,true,true,true,true],"lobby fits with Start in view");
+ if(mode==="solo")await lead.evaluate('document.querySelector(".lobby-start").click()');
  await Promise.all(pages.map(p=>until(p,'window.snap?.players.some(p=>p.ai)')));
  const initial=await lead.evaluate("started");
  assert.equal(initial.mode,mode);assert.equal(initial.players.length,pages.length+1);
@@ -85,7 +93,7 @@ try {
   await p.evaluate('document.querySelector(".result-actions button").click()');
  }
  for(const p of pages)await until(p,'!document.querySelector(".lobby-grid").hidden');
- if(mode==="solo")await lead.evaluate('document.querySelector(".mode-settings > button").click()');
+ if(mode==="solo")await lead.evaluate('document.querySelector(".lobby-start").click()');
  for(const p of pages) {
   await until(p,"window.started.id!=="+JSON.stringify(initial.id));
   assert.ok(await p.evaluate("started.players.every(p=>p.lives===3 && !p.detonator && !p.bombPush && p.stats.bombsPlaced===0) && !started.bombs.length"));

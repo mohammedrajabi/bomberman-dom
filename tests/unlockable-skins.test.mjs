@@ -64,7 +64,7 @@ function element() {
   b.text = (v) => { node.content = String(v); return b; };
   b.child = (kid) => { node.kids.push(kid); return b; };
   b.children = (...kids) => { node.kids.push(...kids); return b; };
-  b.on = (name, fn) => { node.click = fn; return b; };
+  b.on = (name, fn) => { if (name === "click") node.click = fn; return b; };
   b.class = () => b;
   return b;
 }
@@ -123,4 +123,14 @@ test("Jack's card shows crate progress while locked", async () => {
   api.refreshUnlocks();
   assert.equal(status("jack"), "Available");
   assert.equal(progress.node.attrs.hidden, true);
+});
+
+test("a refused card is marked and shaken until another one is picked", async () => {
+  const { api, card } = await picker(memory());
+  card("blue").node.click();
+  api.flag("blue");
+  assert.equal(card("blue").node.attrs["data-error"], true);
+  assert.equal(card("blue").node.attrs["data-shake"], true);
+  card("green").node.click();
+  assert.equal(card("blue").node.attrs["data-error"], false, "picking another card clears the mark");
 });

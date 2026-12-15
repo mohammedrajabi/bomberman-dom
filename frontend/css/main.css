@@ -320,10 +320,6 @@ summary:focus-visible {
   font-size: .875rem;
 }
 
-.skin-card[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--select);
-}
 
 .skin-availability {
   color: var(--muted);
@@ -337,75 +333,45 @@ summary:focus-visible {
   object-fit: contain;
 }
 
-/* The lobby fills the screen and all three panels share its height. Each panel
-   has a scrolling body and a pinned footer, so nothing grows past the fold. */
+/* Lobby: the contenders stand side by side on the selected arena (left); one
+   column on the right holds the next-match card, the chat and the one big
+   action. The lobby fits the screen and only the chat log scrolls. */
 .multiplayer[data-lobby="true"] {
-  height: max(100svh, 640px);
+  height: max(100svh, 600px);
 }
 
 .lobby-grid {
   display: grid;
-  grid-template-columns: minmax(240px, .9fr) minmax(300px, 1.2fr) minmax(260px, 1fr);
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 27vw, 380px);
   grid-template-rows: minmax(0, 1fr);
   gap: 1rem;
   flex: 1 1 0;
   min-height: 0;
 }
 
-.lobby-grid>.panel {
+.lobby-grid>.panel,
+.lobby-side {
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.lobby-side {
+  gap: .75rem;
+}
+
+.lobby-side .panel {
+  padding: .9rem 1rem;
 }
 
 .lobby-panel-body {
   flex: 1 1 0;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
-.lobby-panel-body,
 .lobby-grid .chat-log {
   scrollbar-width: thin;
   scrollbar-color: var(--panel-border) transparent;
-}
-
-/* The map preview gives up height first, so the status line stays in view. */
-.map-panel .lobby-panel-body {
-  display: flex;
-  flex-direction: column;
-}
-
-.map-panel .lobby-panel-body>* {
-  flex: none;
-}
-
-.map-panel .lobby-panel-body>.map-preview {
-  flex: 1 1 220px;
-  height: auto;
-  min-height: 96px;
-  max-height: 260px;
-}
-
-.lobby-grid .player-row {
-  padding: .6rem 0;
-}
-
-.map-panel h3 {
-  margin: .25rem 0 .75rem;
-}
-
-.map-panel .map-choices {
-  margin: .75rem 0 .5rem;
-}
-
-.map-panel p {
-  margin-block: .5rem;
-}
-
-.lobby-panel-body {
-  margin-bottom: .75rem;
 }
 
 .lobby-panel-foot {
@@ -416,43 +382,360 @@ summary:focus-visible {
   border-top: 1px solid var(--line);
 }
 
-.lobby-grid .chat-log {
-  flex: 1 1 0;
-  min-height: 0;
-  height: auto;
+/* The stage: a heading row with the profile actions, then the selected
+   map's art behind a row of seats. */
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  margin-bottom: .75rem;
 }
 
-.player-row {
+.stage-head h2 {
+  margin: 0;
+}
+
+.stage-actions {
   display: flex;
-  gap: .65rem;
+  gap: .5rem;
+}
+
+.stage-actions button {
+  width: auto;
+  padding: .55rem .8rem;
+  font-size: .8rem;
+}
+
+.stage-floor {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  border: 4px solid var(--panel-border);
+  background: var(--panel-2);
+}
+
+.stage-floor>.map-preview {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  border: 0;
+  opacity: .3;
+}
+
+.stage-floor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #1a0f3ad9, #1a0f3a40 40%, #1a0f3ab3);
+  pointer-events: none;
+}
+
+.players {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: .75rem;
+  padding: 1rem .75rem 1.25rem;
+}
+
+/* Four seats share the row; Solo's two seats stay centred at the same size. */
+.player-row {
+  flex: 0 1 calc(25% - .6rem);
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  border-bottom: 1px solid var(--line);
-  padding: .8rem 0;
+  justify-content: flex-end;
+  gap: .75rem;
+  min-width: 0;
+  min-height: 0;
+  text-align: center;
+}
+
+.seat-tag {
+  width: 100%;
+  padding: .45rem .4rem;
+  background: #1a0f3ae6;
+  border: 2px solid var(--panel-border);
   overflow-wrap: anywhere;
 }
 
-.player-row[data-self="true"] {
-  border-left: 3px solid var(--accent);
-  padding-left: .5rem;
+.seat-tag strong {
+  display: block;
+  font-size: .85rem;
 }
 
-.player-row p {
-  margin: .3rem 0;
+.seat-tag p {
+  margin: .25rem 0 0;
+  font-size: .72rem;
 }
 
-.seat-empty {
+.player-row[data-self="true"] .seat-tag {
+  border-color: var(--accent);
+  background: var(--select);
+}
+
+.seat-empty .seat-tag {
   color: var(--muted);
+  border-style: dashed;
 }
 
 .seat-empty strong {
   font-weight: normal;
 }
 
+/* Each character stands on a spot at the foot of the stage. */
+.seat-figure {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.seat-figure::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  width: 70%;
+  max-width: 130px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--panel-2);
+  border: 1px solid var(--panel-border);
+}
+
+.player-row[data-self="true"] .seat-figure::after {
+  border-color: var(--accent);
+}
+
+.seat-figure .character,
 .seat-silhouette {
-  width: 36px;
-  height: 48px;
-  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
+  /* Characters grow with the screen height; the 520px is roughly the rest
+     of the lobby (header, tags and padding) above and below the stage. */
+  height: clamp(80px, calc(100svh - 520px), 360px);
+  width: auto;
+  aspect-ratio: 3 / 4;
+}
+
+.seat-figure .character {
+  animation: lineup-idle 2.4s steps(1, end) infinite;
+}
+
+.player-row[data-connected="false"] .seat-figure .character {
+  opacity: .45;
+}
+
+.seat-silhouette {
+  display: block;
   border: 2px dashed var(--line);
+  background: #1a0f3a80;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-figure .character {
+    animation: none;
+  }
+}
+
+/* The next-match card: arena, mode and difficulty in one place. */
+.map-panel h3 {
+  margin: .15rem 0 .5rem;
+}
+
+.map-panel .eyebrow {
+  margin: 0;
+}
+
+/* The current map: a thumbnail, its name and, for the leader, Choose map. */
+.map-current {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  margin: .2rem 0 .3rem;
+}
+
+.map-current h3 {
+  margin: 0;
+}
+
+.map-thumb {
+  flex: none;
+  width: 44px;
+  height: 32px;
+  border: 2px solid var(--panel-border);
+}
+
+.choose-map {
+  flex: none;
+  margin-left: auto;
+}
+
+.choose-map[hidden],
+.map-panel>p[hidden] {
+  display: none;
+}
+
+.map-panel>p {
+  margin-block: .35rem;
+  font-size: .8rem;
+}
+
+.mode-picker {
+  display: grid;
+  gap: .45rem;
+  margin-top: .5rem;
+  padding-top: .6rem;
+  border-top: 1px solid var(--line);
+}
+
+.mode-settings[hidden] {
+  display: none;
+}
+
+.chat-slot {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.chat-slot>.chat-panel {
+  flex: 1;
+  min-height: 0;
+}
+
+.chat-slot .chat-log {
+  flex: 1 1 0;
+  min-height: 48px;
+  height: auto;
+}
+
+/* The one big action: the live status, or Start in Solo. */
+.lobby-action {
+  display: grid;
+  gap: .6rem;
+  text-align: center;
+}
+
+.lobby-action .lobby-status p {
+  margin: 0;
+}
+
+.lobby-action .lobby-status .muted {
+  margin-top: .35rem;
+  font-size: .75rem;
+}
+
+.lobby-start {
+  width: 100%;
+  padding-block: .9rem;
+}
+
+.lobby-start[hidden] {
+  display: none;
+}
+
+/* Short screens: secondary lines step aside so the chat keeps its room. */
+@media (max-height: 820px) and (min-width: 1001px) {
+  .map-panel .eyebrow,
+  .map-panel>p,
+  .mode-choices small,
+  .lobby-action .lobby-status .muted {
+    display: none;
+  }
+
+  .mode-choices button {
+    gap: .2rem;
+    padding-block: .45rem;
+  }
+
+  .lobby-action .countdown {
+    padding: .4rem;
+  }
+
+  .mode-picker>span {
+    display: none;
+  }
+
+  .lobby-side {
+    gap: .5rem;
+  }
+
+  .lobby-side .panel {
+    padding: .7rem .8rem;
+  }
+
+  .mode-picker {
+    margin-top: .4rem;
+    padding-top: .5rem;
+  }
+}
+
+/* Narrower screens: the stage on top, then the big action, then the card and
+   chat; the page scrolls instead of the panels. */
+@media (max-width: 1000px) {
+  .multiplayer[data-lobby="true"] {
+    height: auto;
+  }
+
+  .lobby-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    flex: none;
+  }
+
+  .stage-floor {
+    flex: none;
+  }
+
+  .seat-figure .character,
+  .seat-silhouette {
+    height: clamp(96px, 22vw, 180px);
+  }
+
+  .lobby-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lobby-action {
+    order: -1;
+    grid-column: 1 / -1;
+  }
+
+  .chat-slot .chat-log {
+    min-height: 220px;
+  }
+}
+
+@media (max-width: 620px) {
+  .lobby-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stage-floor {
+    height: auto;
+  }
+
+  .players {
+    flex-wrap: wrap;
+    gap: .75rem .5rem;
+  }
+
+  .player-row {
+    flex-basis: calc(50% - .25rem);
+  }
+
+  .seat-figure .character,
+  .seat-silhouette {
+    height: 96px;
+  }
 }
 
 .profile-dialog .profile-form {
@@ -498,8 +781,6 @@ summary {
 }
 
 .map-preview {
-  height: clamp(150px, 22vh, 220px);
-  border: 4px solid var(--panel-border);
   image-rendering: pixelated;
   background-size: cover;
   background-position: center;
@@ -537,6 +818,48 @@ summary {
 .map-choices button[aria-pressed="true"] {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+/* The map picker: one card per map with a large preview. */
+.map-dialog .map-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 1rem 0 0;
+}
+
+.map-dialog .map-card {
+  display: grid;
+  gap: .6rem;
+  padding: .6rem;
+}
+
+.map-card .map-preview {
+  display: block;
+  aspect-ratio: 4 / 3;
+  border: 2px solid var(--panel-border);
+}
+
+.map-card[aria-pressed="true"] {
+  background: var(--select);
+}
+
+.map-card[aria-pressed="true"] .map-preview {
+  border-color: var(--accent);
+}
+
+.map-card[aria-pressed="true"] strong::after {
+  content: " ✓";
+}
+
+@media (max-width: 520px) {
+  .map-dialog .map-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-card .map-preview {
+    aspect-ratio: 5 / 2;
+  }
 }
 
 .countdown {
@@ -657,67 +980,8 @@ summary {
   white-space: nowrap;
 }
 
-/* Two columns: chat fills the space under the contenders, beside the tall map panel. */
-@media (max-width: 1000px) {
-  .lobby-grid {
-    grid-template-columns: minmax(220px, .9fr) minmax(280px, 1.1fr);
-    grid-template-areas: "players map" "chat map";
-  }
-
-  .lobby-grid>.player-panel {
-    grid-area: players;
-  }
-
-  .lobby-grid>.map-panel {
-    grid-area: map;
-  }
-
-  .lobby-grid>.chat-panel {
-    grid-area: chat;
-  }
-
-  .chat-log {
-    height: 250px;
-  }
-
-  /* Too narrow for three equal columns: panels keep their natural height and
-     the page scrolls; the chat stretches to line up with the map panel. */
-  .multiplayer[data-lobby="true"] {
-    height: auto;
-  }
-
-  .lobby-grid {
-    grid-template-rows: auto;
-    flex: none;
-  }
-
-  .lobby-panel-body {
-    flex: none;
-    overflow: visible;
-  }
-
-  .map-panel .lobby-panel-body>.map-preview {
-    flex: none;
-    height: clamp(150px, 22vh, 220px);
-  }
-
-  .lobby-grid .chat-log {
-    flex: 1 1 0;
-    min-height: 250px;
-  }
-}
-
 @media (max-width: 620px) {
-  .lobby-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "players" "map" "chat";
-  }
-
   .multiplayer {
-    padding: 1rem;
-  }
-
-  .lobby-grid>.panel {
     padding: 1rem;
   }
 
@@ -727,10 +991,6 @@ summary {
 
   .connection-tools span {
     flex-basis: 100%;
-  }
-
-  .map-preview {
-    height: 180px;
   }
 }
 
@@ -802,10 +1062,15 @@ body::before {
   }
 }
 
+/* Field errors are red, unlike the yellow used for focus and highlights. */
 .field-error {
   margin: 0;
-  color: var(--warn);
+  color: #ff8a96;
   font-size: .875rem;
+}
+
+.field-error::before {
+  content: "⚠ ";
 }
 
 .field-error:empty {
@@ -813,7 +1078,11 @@ body::before {
 }
 
 input[aria-invalid=true] {
-  border-color: var(--warn);
+  border-color: #ff5d6e;
+}
+
+input[aria-invalid=true]:focus-visible {
+  outline-color: #ff5d6e;
 }
 
 .skin-card:hover:not(:disabled),
@@ -897,8 +1166,17 @@ input[aria-invalid=true] {
   opacity: 1;
 }
 
+/* Selected: a cyan ring and glow, so it never reads like the gold frame of
+   the unlockable skins. Declared after that frame so it also wins there.
+   box-shadow draws the ring without moving the card. */
+.skin-card[aria-pressed="true"] {
+  border-color: var(--cyan);
+  background: var(--select);
+  box-shadow: 0 0 0 2px var(--cyan), 0 0 14px rgb(63 214 255 / 45%);
+}
+
 .skin-card[aria-pressed=true] .skin-availability {
-  color: var(--accent);
+  color: var(--cyan);
   font-weight: 700;
 }
 
@@ -1197,19 +1475,12 @@ input[aria-invalid=true] {
   letter-spacing: normal;
 }
 
-.mode-settings {
-  display: grid;
-  gap: .65rem;
-  margin-top: 1rem;
-}
-
-.mode-settings[hidden] {
-  display: none;
-}
-
 .mode-settings label {
   display: grid;
-  gap: .3rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: .5rem;
+  text-align: left;
   color: var(--text-soft);
   font-size: .875rem;
 }
@@ -1292,3 +1563,253 @@ input[aria-invalid=true] {
 :is(.hud-card, .podium-spot)[data-skin="lin"] { --player: #e6c27a; }
 :is(.hud-card, .podium-spot)[data-skin="reboot"] { --player: #22d3c5; }
 :is(.hud-card, .podium-spot)[data-skin="jack"] { --player: #d9894a; }
+
+/* Pop-up notices: errors (red), information (cyan) and good news (green)
+   drop in at the top center. A manual popover sits in the top layer, so it
+   also shows above open dialogs. */
+.notices {
+  position: fixed;
+  inset: .75rem auto auto 50%;
+  width: min(26rem, calc(100vw - 1.5rem));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  transform: translateX(-50%);
+}
+
+.notices:popover-open {
+  display: grid;
+  gap: .5rem;
+}
+
+.notice {
+  --notice: var(--cyan);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .7rem;
+  padding: .7rem .6rem .7rem .75rem;
+  border: 2px solid var(--notice);
+  background: var(--panel-2);
+  box-shadow: 4px 4px 0 var(--shadow), 0 0 18px color-mix(in srgb, var(--notice) 35%, transparent);
+  animation: notice-in .24s steps(4) both;
+}
+
+.notice[data-kind="error"] {
+  --notice: #ff5d6e;
+}
+
+.notice[data-kind="success"] {
+  --notice: var(--ok);
+}
+
+.notice[data-leaving="true"] {
+  animation: notice-out .18s steps(3) forwards;
+}
+
+.notice-icon {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  background: var(--notice);
+  color: var(--accent-ink);
+  font: .75rem/1 var(--pixel);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.notice-body strong {
+  display: block;
+  color: var(--notice);
+  font: .6rem/1.5 var(--pixel);
+}
+
+.notice-body p {
+  margin: .3rem 0 0;
+  color: var(--text);
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.notices .notice-close {
+  padding: .15rem .4rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+  font: 1rem/1 "Courier New", monospace;
+}
+
+.notices .notice-close:hover {
+  color: var(--text);
+}
+
+@keyframes notice-in {
+  from { opacity: 0; transform: translateY(-14px); }
+}
+
+@keyframes notice-out {
+  to { opacity: 0; transform: translateY(-10px); }
+}
+
+/* A skin card the server refused: a red ring and one shake. */
+.skin-card[data-error="true"] {
+  border-color: #ff5d6e;
+  box-shadow: 0 0 0 2px #ff5d6e, 0 0 14px rgb(255 93 110 / 45%);
+}
+
+.skin-card[data-shake="true"] {
+  animation: skin-shake .4s steps(8);
+}
+
+@keyframes skin-shake {
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+/* New character unlocked: rays, falling confetti and the character itself. */
+.unlock-dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.unlock-dialog[open] {
+  display: grid;
+  place-items: center;
+}
+
+.unlock-dialog::backdrop {
+  background: rgb(11 6 32 / 82%);
+}
+
+.unlock-rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 160vmax;
+  height: 160vmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgb(255 210 63 / 18%) 0 9deg, transparent 9deg 18deg);
+  mask: radial-gradient(circle, #000 0, transparent 60%);
+  transform: translate(-50%, -50%);
+  animation: unlock-spin 18s linear infinite;
+  pointer-events: none;
+}
+
+.unlock-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.unlock-confetti i {
+  position: absolute;
+  top: -12px;
+  left: calc(var(--i) * 7% + 2%);
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  animation: unlock-fall 3.2s linear infinite;
+  animation-delay: calc(var(--i) * -.41s);
+}
+
+.unlock-confetti i:nth-child(4n + 1) { background: var(--hot); }
+.unlock-confetti i:nth-child(4n + 2) { background: var(--cyan); width: 6px; height: 10px; }
+.unlock-confetti i:nth-child(4n + 3) { background: var(--ok); }
+
+.unlock-card {
+  position: relative;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 1.5rem 1.75rem 1.4rem;
+  border: 3px solid var(--accent);
+  background: var(--panel-2);
+  box-shadow: 6px 6px 0 var(--shadow), 0 0 44px rgb(255 210 63 / 35%);
+  text-align: center;
+  animation: unlock-pop .5s cubic-bezier(.2, 1.5, .4, 1) both;
+}
+
+.unlock-eyebrow {
+  margin: 0;
+  color: var(--hot);
+  font: .6rem/1.6 var(--pixel);
+  letter-spacing: .08em;
+}
+
+.unlock-art {
+  width: 120px;
+  height: 160px;
+  margin: .9rem auto .4rem;
+  filter: drop-shadow(0 0 14px rgb(255 210 63 / 55%));
+  animation: unlock-bob 1.6s ease-in-out .5s infinite;
+}
+
+.unlock-art .character {
+  width: 100%;
+  height: 100%;
+}
+
+.unlock-name {
+  margin: .3rem 0 .35rem;
+  color: var(--accent);
+  font: 1.3rem/1.3 var(--pixel);
+  text-shadow: 3px 3px 0 var(--hot), 5px 5px 0 var(--shadow);
+}
+
+.unlock-role {
+  margin: 0;
+  color: var(--cyan);
+}
+
+.unlock-hint {
+  margin: .5rem 0 0;
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.unlock-ok {
+  width: 100%;
+  margin-top: 1.1rem;
+}
+
+@keyframes unlock-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes unlock-fall {
+  to { transform: translateY(calc(100vh + 24px)) rotate(540deg); }
+}
+
+@keyframes unlock-pop {
+  from { opacity: 0; transform: scale(.6); }
+}
+
+@keyframes unlock-bob {
+  50% { transform: translateY(-6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice,
+  .notice[data-leaving="true"],
+  .skin-card[data-shake="true"],
+  .unlock-rays,
+  .unlock-card,
+  .unlock-art {
+    animation: none;
+  }
+
+  .unlock-confetti {
+    display: none;
+  }
+}

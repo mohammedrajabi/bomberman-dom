@@ -1,5 +1,5 @@
 import { element, state } from "../../framework/index.js";
-import { character, recordMatch, unlockSkin, skins } from "../components/characters.js";
+import { character, recordMatch, unlockSkin } from "../components/characters.js";
 import { profileForm } from "../components/profile.js";
 import { chatPanel } from "../components/chat.js";
 import { gameScreen } from "./game.js";
@@ -13,13 +13,14 @@ import { tutorialGuide, tutorialClips } from "../components/tutorial-guide.js";
 import { tutorialHints } from "../components/tutorial-hints.js";
 import { planHint, cellOf } from "../game/tutorial-route.js";
 import { finaleDelay } from "../game/finale.js";
+import { unlockCelebration } from "../components/unlock-celebration.js";
 
 const mapLabel = (mapId) => mapId[0].toUpperCase() + mapId.slice(1);
 
 export function multiplayerScreen({
   status,
   detail,
-  feedback,
+  notices,
   send,
   onPing,
   onReconnect,
@@ -40,10 +41,11 @@ export function multiplayerScreen({
     join.focus();
   }, startTutorial);
   const count = element("span").class("room-count");
-  const error = element("p")
-    .class("feedback")
-    .attr("role", "status")
-    .bindText(feedback);
+  // The announcer names each new character after a fanfare.
+  const celebration = unlockCelebration({ onReveal: (skinId) => void audio.voice(skinId, "skin.unlocked", 0.55) });
+  // Unlocks earned in the tutorial wait until it closes, so they do not cut
+  // off Master Lin's last line.
+  let pendingUnlocks = [];
   const announce = (skinId) => void audio.voice(skinId);
   const join = profileForm({
     onSubmit: (profile) => send("session.join", profile),
@@ -83,40 +85,75 @@ export function multiplayerScreen({
         ),
         closeProfile,
       ),
-      element("p").class("feedback").attr("role", "status").bindText(feedback),
       edit.root,
     );
   const editProfile = element("button").attr("type", "button")
     .class("secondary edit-profile").attr("aria-haspopup", "dialog")
     .text("Change nickname or skin")
     .on("click", () => { profileDialog.node.showModal(); closeProfile.focus(); });
+  const preview = element("div").class("map-preview").attr("role", "img");
+  // The contenders stand side by side on the selected arena, like a lineup
+  // before the match; the map art is the backdrop behind them.
   const playerPanel = element("section")
-    .class("panel player-panel")
+    .class("panel player-panel lobby-stage")
     .children(
-      element("h2").text("The contenders"),
-      element("div").class("lobby-panel-body").child(players),
-      element("div").class("lobby-panel-foot").children(
-        editProfile,
-        element("button")
-          .attr("type", "button")
-          .class("secondary leave")
-          .text("Leave lobby")
-          .on("click", onLeave),
+      element("header").class("stage-head").children(
+        element("h2").text("The contenders"),
+        element("div").class("stage-actions").children(
+          editProfile,
+          element("button")
+            .attr("type", "button")
+            .class("secondary leave")
+            .text("Leave lobby")
+            .on("click", onLeave),
+        ),
       ),
+      element("div").class("lobby-panel-body stage-floor").children(preview, players),
     );
   const timerText = state("");
   const waitingText = state("");
   const timer = element("p").class("countdown").bindText(timerText);
   const waiting = element("p").class("muted").bindText(waitingText);
-  const preview = element("div").class("map-preview").attr("role", "img");
   const mapName = element("h3");
+  const mapThumb = element("span").class("map-preview map-thumb").attr("aria-hidden", true);
+  // The leader picks the arena from a dialog of map cards with previews.
+  const closeMaps = element("button").attr("type", "button")
+    .class("secondary compact").text("Close").on("click", () => mapDialog.node.close());
   const maps = ["starlight", "frost", "candy"].map((mapId) => ({
     mapId,
     button: element("button")
       .attr("type", "button")
-      .text(mapLabel(mapId))
-      .on("click", () => send("lobby.map_select", { mapId })),
+      .class("map-card")
+      .children(
+        element("span").class("map-preview").attr("data-theme", mapId).attr("aria-hidden", true),
+        element("strong").text(mapLabel(mapId)),
+      )
+      .on("click", () => {
+        send("lobby.map_select", { mapId });
+        mapDialog.node.close();
+      }),
   }));
+  const mapDialog = element("dialog")
+    .class("profile-dialog map-dialog")
+    .attr("aria-labelledby", "map-dialog-title")
+    .children(
+      element("header").children(
+        element("div").children(
+          element("h2").attr("id", "map-dialog-title").text("Choose a map"),
+          element("p").class("muted").text("The arena for the next match."),
+        ),
+        closeMaps,
+      ),
+      element("div").class("map-choices").attr("role", "group").attr("aria-label", "Maps")
+        .children(...maps.map((m) => m.button)),
+    );
+  const chooseMap = element("button").attr("type", "button")
+    .class("secondary compact choose-map").attr("aria-haspopup", "dialog")
+    .text("Choose map")
+    .on("click", () => {
+      mapDialog.node.showModal();
+      (maps.find((m) => m.mapId === latest?.mapId) ?? maps[0]).button.focus();
+    });
   const mapHint = element("p").class("muted");
   const lobbyStatus = element("div").class("lobby-status").children(timer, waiting);
   const mapPanel = element("section").class("panel map-panel");
@@ -139,36 +176,33 @@ export function multiplayerScreen({
     }));
   let selectedMode = "ffa";
   difficulty.on("change", () => selectMode(selectedMode));
-  const soloStart = element("button").attr("type","button").text("Start Solo Match")
+  const soloStart = element("button").attr("type","button").class("lobby-start").text("Start Solo Match")
     .on("click", () => send("lobby.start_solo", {}));
-  const aiPreview = element("div").class("player-row").children(character("relay"), element("strong").text("Relay [AI]"));
   const difficultyField = element("label").children(element("span").text("AI difficulty"), difficulty);
-  const modeSettings = element("div").class("mode-settings").children(difficultyField, aiPreview, soloStart);
+  const modeSettings = element("div").class("mode-settings").child(difficultyField);
+  // One card holds everything about the next match: arena, mode, difficulty.
   mapPanel.children(
-    element("div").class("lobby-panel-body").children(
-      element("p").class("eyebrow").text("THE NEXT ARENA"),
-      mapName,
-      preview,
-      element("div")
-        .class("map-choices")
-        .children(...maps.map((m) => m.button)),
-      mapHint,
-      lobbyStatus,
-      modeSettings,
-    ),
-    element("div").class("lobby-panel-foot mode-picker").children(
+    element("p").class("eyebrow").text("THE NEXT MATCH"),
+    element("div").class("map-current").children(mapThumb, mapName, chooseMap),
+    mapHint,
+    element("div").class("mode-picker").children(
       element("span").attr("id", "game-mode-label").text("Game mode"),
       element("div").class("mode-choices").attr("role", "group").attr("aria-labelledby", "game-mode-label")
         .children(...modes.map((m) => m.button)),
+      modeSettings,
     ),
   );
+  // The one big action: the live status, or Start in Solo. Always in view.
+  const lobbyAction = element("section").class("panel lobby-action").children(lobbyStatus, soloStart);
   const chat = chatPanel((text) => {
     if (send("chat.send", { text })) chat.pending(text);
   });
+  // The chat moves to the match and results screens; this slot brings it back.
+  const chatSlot = element("div").class("chat-slot").child(chat.root);
   const lobby = element("div")
     .class("lobby-grid")
     .attr("hidden", true)
-    .children(playerPanel, mapPanel, chat.root);
+    .children(playerPanel, element("aside").class("lobby-side").children(mapPanel, chatSlot, lobbyAction));
   const preferences = createGamePreferences();
   const fps = fpsCounter(preferences);
   fps.refresh();
@@ -208,13 +242,13 @@ export function multiplayerScreen({
     if (!training || !world || !lesson || lesson.done || guide.mode !== "card") return hints.clear();
     hints.show(planHint(lesson.id, { ...world, target: lesson.target }));
   }
-  // New characters show up in both skin pickers at once, with a banner.
+  // New characters show up in both skin pickers at once, with a celebration.
   function announceUnlocks(ids) {
     join.refreshUnlocks();
     edit.refreshUnlocks();
     if (!ids.length) return;
-    const names = ids.map((id) => skins.find((skin) => skin.id === id).name).join(" and ");
-    feedback.set(`New character unlocked: ${names}! Pick ${ids.length > 1 ? "them" : "it"} in your profile.`);
+    if (training) pendingUnlocks.push(...ids);
+    else celebration.show(ids);
   }
   function startTutorial() {
     if (!online || !send("tutorial.start", { skinId: homeProfile?.skinId ?? "red" })) return;
@@ -235,6 +269,7 @@ export function multiplayerScreen({
     entered = toArena;
     render();
     if (toArena) join.focus();
+    if (pendingUnlocks.length) celebration.show(pendingUnlocks.splice(0));
   }
   // Enter turns Master Lin's pages (Space stays the bomb key), unless the
   // player is typing or on a button.
@@ -276,7 +311,7 @@ export function multiplayerScreen({
             .on("click", onPing),
           reconnect,
         ),
-      error,
+      notices.root,
       menu,
       registration,
       lobby,
@@ -284,6 +319,8 @@ export function multiplayerScreen({
       results.root,
       settings.panel,
       profileDialog,
+      mapDialog,
+      celebration.root,
       element("footer").children(
         element("span").text("BOMBERMAN-DOM"),
         element("span").text("GO + CUSTOM MINI-FRAMEWORK"),
@@ -392,7 +429,7 @@ export function multiplayerScreen({
       );
     const destination = started && !training ? "game" : ended ? "results" : "lobby";
     if (destination !== chatLocation) {
-      (started ? game.sidebar : ended ? results.sidebar : lobby).child(
+      (started ? game.sidebar : ended ? results.sidebar : chatSlot).child(
         chat.root,
       );
       chatLocation = destination;
@@ -444,14 +481,16 @@ export function multiplayerScreen({
     if (signatures.players !== rosterKey) {
       chat.players(latest.players, latest.leaderId);
       players.clear();
+      // Each seat: a name tag above the character standing on its spot.
+      const figure = (child) => element("div").class("seat-figure").child(child);
       for (const player of latest.players) {
         players.child(
           element("article")
             .class("player-row")
             .attr("data-self", player.id === currentId)
+            .attr("data-connected", player.connected)
             .children(
-              character(player.skinId),
-              element("div").children(
+              element("div").class("seat-tag").children(
                 element("strong").text(
                   `${player.id === latest.leaderId ? "♛ " : ""}${player.nickname}${player.id === currentId ? " (you)" : ""}`,
                 ),
@@ -461,6 +500,7 @@ export function multiplayerScreen({
                     `${player.connected ? "Connected" : "Disconnected · slot reserved for 30s"}${player.id === latest.leaderId ? " · Leader" : ""}`,
                   ),
               ),
+              figure(character(player.skinId)),
             ),
         );
       }
@@ -470,22 +510,22 @@ export function multiplayerScreen({
       if (mode !== "ffa")
         players.child(
           element("article").class("player-row seat-ai").children(
-            character("relay"),
-            element("div").children(
+            element("div").class("seat-tag").children(
               element("strong").text("Relay [AI]"),
               element("p").class("muted").text(`Computer rival · ${mapLabel(latest.difficulty ?? "normal")}`),
             ),
+            figure(character("relay")),
           ),
         );
       const humanSeats = mode === "solo" ? 1 : mode === "coop" ? 3 : 4;
       for (let seat = latest.players.length; seat < humanSeats; seat++)
         players.child(
           element("article").class("player-row seat-empty").children(
-            element("span").class("seat-silhouette").attr("aria-hidden", true),
-            element("div").children(
+            element("div").class("seat-tag").children(
               element("strong").text(mode === "coop" ? "Waiting for teammate…" : "Waiting for player…"),
               element("p").class("muted").text(`Seat ${seat + 1} open`),
             ),
+            figure(element("span").class("seat-silhouette").attr("aria-hidden", true)),
           ),
         );
       signatures.players = rosterKey;
@@ -499,29 +539,35 @@ export function multiplayerScreen({
     difficulty.attr("disabled", locked);
     modeSettings.attr("hidden", selected==="ffa");
     difficultyField.attr("hidden", selected==="ffa");
-    aiPreview.attr("hidden", selected==="ffa");
+    // Waiting in Solo, the Start button says it all; the status returns for the countdown.
+    lobbyStatus.attr("hidden", selected === "solo" && latest.status === "waiting");
     soloStart.attr("hidden", selected!=="solo").attr("disabled", locked || latest.playerCount!==1 || latest.status==="countdown");
     mapName.text(mapLabel(latest.mapId));
     preview
       .attr("data-theme", latest.mapId)
       .attr("aria-label", `${latest.mapId} theme preview, decorative only`);
+    mapThumb.attr("data-theme", latest.mapId);
+    const choosing = online && latest.leaderId === currentId && !started && !ended;
     for (const { mapId, button } of maps)
-      button
-        .attr("aria-pressed", mapId === latest.mapId)
-        .attr(
-          "disabled",
-          !online || latest.leaderId !== currentId || started || ended,
-        );
-    mapHint.text(
-      latest.leaderId === currentId
-        ? "You lead. Choose the arena theme."
-        : "The lobby leader chooses the theme.",
-    );
+      button.attr("aria-pressed", mapId === latest.mapId).attr("disabled", !choosing);
+    chooseMap.attr("hidden", latest.leaderId !== currentId).attr("disabled", !choosing);
+    if (!choosing && mapDialog.node.open) mapDialog.node.close();
+    mapHint
+      .attr("hidden", latest.leaderId === currentId)
+      .text("The lobby leader chooses the theme.");
     refreshTime();
   }
   return {
     root,
     chat,
+    // Puts a nickname or skin refusal on the form that sent it.
+    profileRejected(code, message) {
+      return (profileDialog.node.open ? edit : join).reject(code, message);
+    },
+    clearProfileErrors() {
+      join.clearErrors();
+      edit.clearErrors();
+    },
     showHome() {
       entered = true;
       render();
@@ -601,7 +647,7 @@ export function multiplayerScreen({
       // The server drops a tutorial with its connection; return to the menu.
       if (!value && training) {
         exitTutorial(false);
-        feedback.set("Connection lost. The tutorial was closed.");
+        notices.info("The tutorial was closed because the connection dropped.", { key: "tutorial" });
       }
       online = value;
       reconnect.attr("disabled",value);

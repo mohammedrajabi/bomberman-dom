@@ -11,7 +11,8 @@ export function profileForm({ editing = false, onSubmit, onSkin = () => {} }) {
     .attr("placeholder", "Your arcade alias")
     .attr("autocomplete", "off")
     .attr("required", true);
-  const picker = skinPicker(onSkin);
+  // Picking another card clears a refusal shown for the previous one.
+  const picker = skinPicker((id) => { skinError.text(""); onSkin(id); });
   if (!editing) {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey));
@@ -31,6 +32,8 @@ export function profileForm({ editing = false, onSubmit, onSkin = () => {} }) {
     return valid;
   }
   nickname.on("input",validate);
+  // Server refusals for a skin appear under the picker, beside the card.
+  const skinError = element("p").class("field-error skin-error").attr("id", inputId+"-skin-error").attr("role","status");
   const submit = element("button")
     .attr("type", "submit")
     .class("primary")
@@ -43,6 +46,7 @@ export function profileForm({ editing = false, onSubmit, onSkin = () => {} }) {
       hint,
       element("p").class("field-label").text("Choose your character"),
       picker.root,
+      skinError,
       submit,
     )
     .on("submit", (event) => {
@@ -63,6 +67,27 @@ export function profileForm({ editing = false, onSubmit, onSkin = () => {} }) {
       }
     },
     refreshUnlocks: () => picker.refreshUnlocks(),
+    // Shows a server refusal on the field it is about. Returns false for
+    // refusals that belong to no field, which the caller shows elsewhere.
+    reject(code, message) {
+      if (code === "nickname_taken" || code === "invalid_nickname") {
+        nickname.attr("aria-invalid", true);
+        hint.text(code === "nickname_taken" ? "That nickname is taken. Try another one." : message);
+        nickname.focus();
+        return true;
+      }
+      if (code === "skin_taken" || code === "invalid_skin") {
+        picker.flag(picker.get());
+        skinError.text(code === "skin_taken" ? "Someone already picked this character. Choose another one." : message);
+        return true;
+      }
+      return false;
+    },
+    clearErrors() {
+      skinError.text("");
+      picker.clearFlag();
+      validate();
+    },
     update(players, selfId, locked, editable = false) {
       picker.update(players, selfId, locked && !editable);
       submit.attr("disabled", locked);

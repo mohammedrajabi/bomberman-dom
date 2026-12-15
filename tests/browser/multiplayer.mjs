@@ -177,7 +177,12 @@ try {
         await p.evaluate(`document.querySelector("#profile-nickname").value="${name}";document.querySelector(".profile-dialog form").requestSubmit()`);
         await until(p, `!document.querySelector(".profile-dialog").open && document.querySelector(".players").textContent.includes("${name} (you)")`);
       }
-      await button(p, "Frost"); await inspectSettings(p,"lobby");
+      // The leader picks the arena from the map picker dialog.
+      await button(p, "Choose map");
+      await until(p, 'document.querySelector(".map-dialog").open');
+      await button(p, "Frost");
+      await until(p, '!document.querySelector(".map-dialog").open && document.querySelector(".map-current h3").textContent==="Frost"');
+      await inspectSettings(p,"lobby");
     }
   }
   const [a, b, c, d] = pages;
@@ -407,6 +412,7 @@ try {
       round,
       heapMB: +(heap.usedSize / 1048576).toFixed(2),
       ...(await a.command("Memory.getDOMCounters")),
+      liveNodes: await a.evaluate('document.getElementsByTagName("*").length'),
     });
   }
   assert.deepEqual(errors, []);
@@ -417,7 +423,13 @@ try {
   })()`));
   assert.ok(samples.at(-1).jsEventListeners <= samples[0].jsEventListeners,
     "listeners do not accumulate across rounds");
-  assert.ok(samples.at(-1).nodes < samples[0].nodes + 64, "retained round DOM");
+  console.log("Round DOM samples", JSON.stringify(samples));
+  // The page's own elements must stay flat from round to round.
+  assert.ok(samples.at(-1).liveNodes < samples[0].liveNodes + 32, "page DOM grows across rounds");
+  // getDOMCounters also counts SVG sprite documents held by the image cache;
+  // round 2 caches a few more (about 70 nodes each), once. A leak grows every
+  // round, so compare from round 2, after that warm-up.
+  assert.ok(samples.at(-1).nodes < samples[1].nodes + 64, "retained round DOM");
   console.log(
     "App WebSocket message handling (ms)",
     await a.evaluate(

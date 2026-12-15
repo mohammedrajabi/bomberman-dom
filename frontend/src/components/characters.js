@@ -87,6 +87,8 @@ export function skinPicker(onSelect, { storage = globalThis.localStorage } = {})
   let players = [];
   let selfId = "";
   let disabled = false;
+  // A card the server just refused, marked until another one is picked.
+  let flagged = "";
   const root = element("div")
     .class("skin-picker")
     .attr("role", "group")
@@ -114,8 +116,12 @@ export function skinPicker(onSelect, { storage = globalThis.localStorage } = {})
       .on("click", () => {
         if (isLocked(skin, unlocked)) return;
         selected = skin.id;
+        flagged = "";
         refresh();
         onSelect(selected);
+      })
+      .on("animationend", (event) => {
+        if (event.animationName === "skin-shake") button.removeAttr("data-shake");
       });
     root.child(button);
     return { skin, button, availability, lock, progress, bar };
@@ -131,6 +137,7 @@ export function skinPicker(onSelect, { storage = globalThis.localStorage } = {})
         .attr("aria-pressed", selected === skin.id)
         .attr("data-locked", locked)
         .attr("data-unlockable", !!skin.unlock)
+        .attr("data-error", flagged === skin.id)
         .attr("aria-disabled", locked)
         .attr("title", owner ? `Reserved by ${owner.nickname}` : skin.role);
       // The lock note replaces the tooltip while the skin is locked.
@@ -167,6 +174,20 @@ export function skinPicker(onSelect, { storage = globalThis.localStorage } = {})
       // A saved locked skin (for example after clearing storage) falls back.
       const skin = skins.find((item) => item.id === id);
       selected = skin && !isLocked(skin, unlocked) ? id : "red";
+      refresh();
+    },
+    // Marks a refused card and shakes it once so the eye goes there.
+    flag(id) {
+      flagged = id;
+      refresh();
+      const card = cards.find((item) => item.skin.id === id)?.button;
+      if (!card) return;
+      card.removeAttr("data-shake");
+      void card.node.offsetWidth; // Restart the shake on a repeated refusal.
+      card.attr("data-shake", true);
+    },
+    clearFlag() {
+      flagged = "";
       refresh();
     },
     // Re-reads storage after a new unlock.
