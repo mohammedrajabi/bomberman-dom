@@ -436,6 +436,8 @@ summary:focus-visible {
   position: relative;
   z-index: 1;
   flex: 1;
+  /* Stay within the stage; the seats shrink instead (Co-Op can show five). */
+  min-width: 0;
   display: flex;
   justify-content: center;
   gap: .75rem;
@@ -516,10 +518,12 @@ summary:focus-visible {
 .seat-silhouette {
   position: relative;
   z-index: 1;
-  /* Characters grow with the screen height; the 520px is roughly the rest
-     of the lobby (header, tags and padding) above and below the stage. */
-  height: clamp(80px, calc(100svh - 520px), 360px);
-  width: auto;
+  /* Characters grow with the screen height (the 520px is roughly the rest of
+     the lobby above and below the stage) but never outgrow their seat, so a
+     crowded row scales every figure down instead of clipping the last one. */
+  --seat-height: clamp(80px, calc(100svh - 520px), 360px);
+  width: min(100%, calc(var(--seat-height) * 3 / 4));
+  height: auto;
   aspect-ratio: 3 / 4;
 }
 
@@ -696,7 +700,7 @@ summary:focus-visible {
 
   .seat-figure .character,
   .seat-silhouette {
-    height: clamp(96px, 22vw, 180px);
+    --seat-height: clamp(96px, 22vw, 180px);
   }
 
   .lobby-side {
@@ -734,7 +738,7 @@ summary:focus-visible {
 
   .seat-figure .character,
   .seat-silhouette {
-    height: 96px;
+    --seat-height: 96px;
   }
 }
 

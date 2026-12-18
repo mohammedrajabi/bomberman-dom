@@ -186,6 +186,18 @@ try {
     }
   }
   const [a, b, c, d] = pages;
+  // Co-Op with four humans seats Relay as a fifth card: every figure shrinks
+  // to fit the stage, keeps its shape, and none is clipped.
+  await a.command("Page.bringToFront");
+  await a.evaluate('document.querySelector("[data-mode=coop]").click()');
+  await until(a, 'document.querySelectorAll(".players .player-row").length===5');
+  assert.ok(await a.evaluate(`(()=>{
+    const stage=document.querySelector(".stage-floor").getBoundingClientRect();
+    const figures=[...document.querySelectorAll(".players .player-row")].map(r=>r.querySelector(".character").getBoundingClientRect());
+    return figures.every((r,i)=>r.left>=stage.left && r.right<=stage.right && Math.abs(r.width/r.height-.75)<.03 && (!i || r.left>=figures[i-1].right));
+  })()`), "Five lobby seats fit the stage without clipping or overlap");
+  await a.evaluate('document.querySelector("[data-mode=ffa]").click()');
+  await until(a, 'document.querySelectorAll(".players .player-row").length===4');
   await a.evaluate(
     'const input=document.querySelector("#chat-message");input.value="East wall";input.form.requestSubmit();input.blur()',
   );
