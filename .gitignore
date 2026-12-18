@@ -6,3 +6,6 @@
 .env.local
 .DS_Store
 Thumbs.db
+
+# Local Claude Code settings
+.claude/
