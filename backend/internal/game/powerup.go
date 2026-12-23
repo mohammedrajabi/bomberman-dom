@@ -5,30 +5,6 @@ import (
 	"time"
 )
 
-type PowerupConfig struct {
-	DropChance                    float64
-	BombIncrement, FlameIncrement int
-	SpeedIncrement                float64
-	Limits                        UpgradeLimits
-	Weights                       []DropWeight
-}
-
-type DropWeight struct {
-	Type   string
-	Weight int
-}
-
-func defaultPowerups() PowerupConfig {
-	return PowerupConfig{DropChance: .30, BombIncrement: 1, FlameIncrement: 1, SpeedIncrement: .5, Limits: UpgradeLimits{Bomb: 5, Flame: 6, Speed: 5},
-		Weights: []DropWeight{{"bomb", 20}, {"flame", 20}, {"speed", 20}, {"bomb-push", 10}, {"bomb-pass", 10}, {"block-pass", 10}, {"detonator", 5}, {"extra-life", 5}}}
-}
-
-type UpgradeLimits struct {
-	Bomb  int     `json:"bomb"`
-	Flame int     `json:"flame"`
-	Speed float64 `json:"speed"`
-}
-
 func (rules PowerupConfig) choose(rng *rand.Rand) string {
 	weights := rules.Weights
 	if weights == nil {

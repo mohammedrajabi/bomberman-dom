@@ -2,8 +2,6 @@ package game
 
 import "time"
 
-const MaxLives = 5
-
 type Abilities struct {
 	BombPush  bool `json:"bombPush"`
 	BombPass  bool `json:"bombPass"`

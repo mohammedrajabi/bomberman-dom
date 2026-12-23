@@ -6,8 +6,6 @@ import "time"
 // time in a clockwise spiral from the outer ring inward, leaving the center
 // rings open for a final showdown. A player under a landing wall is eliminated.
 const (
-	MatchDuration = 150 * time.Second
-	SuddenDeath   = 90 * time.Second
 	// The announcement gets a head start: the first wall lands this much later.
 	suddenGrace = 3 * time.Second
 	// The last wall lands this long before time runs out.

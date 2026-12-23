@@ -8,7 +8,7 @@ Destroying a block gives it one 30% chance to reveal an item on its tile. Bomb U
 | Flame Up | 2 | 1 | 6 | Cardinal range in tiles, recorded when each bomb is placed |
 | Speed Up | 3 | 0.5 | 5 | Authoritative movement speed in tiles per second |
 
-Change the drop probability, increments and caps in `Config.Powerups`. The production defaults are in `defaultPowerups()` in `backend/internal/game/powerup.go`. The initial capacity and range come from the existing combat config and the initial speed from the movement package's `Speed` constant. HUD caps come from the server. Speed changes use the existing movement prediction and reconciliation path.
+Change the drop probability, increments and caps in `Config.Powerups`. The production defaults are in `defaultPowerups()` in `backend/internal/game/config.go`. The initial capacity and range come from the existing combat config and the initial speed from the movement package's `Speed` constant. HUD caps come from the server. Speed changes use the existing movement prediction and reconciliation path.
 
 ## Collection and blast order
 
@@ -32,7 +32,7 @@ The item type is `bomb`, `flame` or `speed`. `activeAt` is server Unix time in m
 
 ## Implementation and verification
 
-- `backend/internal/game/powerup.go` owns balance, drops, collection and blast damage to items. `bomb.go`, `game.go` and `explosion.go` integrate configuration, snapshots and fixed-step processing.
+- `backend/internal/game/config.go` holds the balance values. `powerup.go` owns drops, collection and blast damage to items. `bomb.go`, `game.go` and `explosion.go` integrate configuration, snapshots and fixed-step processing.
 - `frontend/src/game/combat.js` and `frontend/css/combat.css` manage item nodes, idle motion, pickup effects and reduced motion. The three original icons are `frontend/assets/sprites/up-{bomb,flame,speed}.svg`.
 - `frontend/src/screens/game.js` updates each player's HUD when its displayed stats change. `screens/multiplayer.js` identifies the milestone in the lobby.
 - `backend/internal/game/powerup_test.go` covers seeded drops, same-wave hits, blast protection, collection boundaries, contention, caps, bomb range at placement, upgraded movement at walls, disconnects and round lifecycle.

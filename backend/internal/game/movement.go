@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-const Speed = 3.0                    // Tiles per second; clients cannot override this.
 const MaxSequence = 9007199254740991 // Largest exact JavaScript integer.
 
 type Input struct {

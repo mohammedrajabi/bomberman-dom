@@ -7,23 +7,6 @@ import (
 	"time"
 )
 
-type Config struct {
-	Powerups      PowerupConfig
-	Fuse          time.Duration
-	FlameDuration time.Duration
-	Invincibility time.Duration
-	Capacity      int
-	Range         int
-	Lives         int
-	// Zero MatchDuration disables the clock; zero SuddenDeath disables walls.
-	MatchDuration time.Duration
-	SuddenDeath   time.Duration
-}
-
-func DefaultConfig() Config {
-	return Config{Powerups: defaultPowerups(), Fuse: 2 * time.Second, FlameDuration: 400 * time.Millisecond, Invincibility: 1250 * time.Millisecond, Capacity: 1, Range: 2, Lives: 3, MatchDuration: MatchDuration, SuddenDeath: SuddenDeath}
-}
-
 type Cell struct {
 	X int `json:"x"`
 	Y int `json:"y"`

@@ -2,8 +2,6 @@ package game
 
 import "math/rand"
 
-const Columns, Rows = 15, 13
-
 type Tile string
 
 const (

@@ -7,22 +7,6 @@ import (
 
 const escapeSlack = 450 * time.Millisecond
 
-type difficultyRules struct {
-	think, bombInterval time.Duration
-	margin              int64 // Extra escape time, in milliseconds.
-	pickupBonus         int
-	// trap: simulate the rival's escape and go for bombs that leave none
-	// to a player who needs react to notice the bomb and start moving.
-	trap  bool
-	react time.Duration
-}
-
-var botLevels = map[string]difficultyRules{
-	"easy":   {450 * time.Millisecond, 4 * time.Second, 80, 6, false, 0},
-	"normal": {250 * time.Millisecond, 2 * time.Second, 150, 14, false, 0},
-	"hard":   {120 * time.Millisecond, 700 * time.Millisecond, 60, 22, true, 250 * time.Millisecond},
-}
-
 type botBrain struct {
 	player              *Player
 	difficulty          string
